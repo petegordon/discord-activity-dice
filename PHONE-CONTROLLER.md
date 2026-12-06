@@ -50,7 +50,7 @@ A phone's own browser tab is a top-level page, so motion works there. The phone 
 1. **Detect the environment** (§3) once at boot. Re-check when the motion probe settles.
 2. **When motion is unavailable**, the cup zone on your turn changes:
    - The hold-and-shake cup is **hidden**.
-   - The primary button is **📱 Phone as controller**.
+   - The primary button is **📱 Shake with your phone** (an instruction, on your turn).
    - A smaller **Quick roll** stays as a fallback (see §9, decision D1).
 3. **Pressing 📱** opens the **Phone as controller** sheet:
    - A **QR code** of the phone link, generated locally (§6.4).

@@ -38,7 +38,7 @@ For a ~45 s demo reel video, run `node scripts/demo-reel.mjs`. It plays real gam
 1. Open the site. It creates a room and puts its code in the URL. Use **Copy invite** to share it.
 2. The first player in the room is the host. The host picks the target and presses **Start game**.
 3. On your turn, **press and hold the cup**, shake your phone, then flick it forward or let go to throw. On iPhone, tap **Enable shake to roll** first.
-4. **No motion sensors?** In Discord, on a desktop, or on a phone that won't share its motion, the cup is replaced by **📱 Phone as controller**. See below.
+4. **No motion sensors?** In Discord, on a desktop, or on a phone that won't share its motion, the cup is replaced by **📱 Shake with your phone**. See below.
 5. **Quick roll** is always there as an alternative.
 
 ## 📱 Phone as controller
