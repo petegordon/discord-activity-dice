@@ -61,7 +61,7 @@ A phone's own browser tab is a top-level page, so motion works there. The phone 
    - A 📱 badge appears on your player chip, visible to everyone.
    - On your turn, the cup zone reads **Shake your phone!**.
    - Shake intensity streamed from the phone controller drives the same cup-shake animation and rattle sound that local shaking does today.
-   - The sheet offers **Disconnect phone** and **New link** (which revokes the old link).
+   - The sheet offers **Disconnect** and **New link** (which revokes the old link).
 5. If the phone controller **drops mid-turn**, the zone falls back to 📱 + Quick roll after the reconnect grace period, so the game never stalls.
 
 When motion **is** available, the 📱 option still exists in the menu (⋯) as a secondary choice, e.g. for a phone on a stand or a tablet. The cup works as it does today.

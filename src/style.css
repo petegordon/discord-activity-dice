@@ -649,6 +649,14 @@ input:focus-visible {
   gap: 8px;
 }
 
+/* Keep "New link · Disconnect · Done" on one row on 320 px phones. */
+@media (max-width: 359px) {
+  .phone-sheet-card { padding-inline: 14px; }
+  .phone-sheet-row { gap: 6px; }
+  .phone-sheet-row button.small { padding-inline: 10px; }
+  .phone-sheet-row button.primary { padding-inline: 14px; }
+}
+
 .phone-sheet-status {
   margin: 0;
   color: var(--muted);

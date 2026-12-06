@@ -52,7 +52,7 @@ Discord doesn't let Activities read a phone's motion sensors. Its Activity ifram
 Notes:
 - Inside Discord on a phone, the sheet asks for a second phone or tablet (the same phone can't be the table and the cup); Quick roll stays as the one-phone fallback.
 - A 📱 badge next to your name shows everyone when your phone controller is connected.
-- **New link** makes the old one stop working, and **Disconnect phone** stops using the phone.
+- **New link** makes the old one stop working, and **Disconnect** stops using the phone.
 - Anyone with your link can throw for you, so don't show the code on a stream.
 
 The full design is in [PHONE-CONTROLLER.md](PHONE-CONTROLLER.md).
