@@ -1,6 +1,17 @@
 import { normalizeThrow } from "../input/throw";
 import { FRAME_DT } from "../dice/physics";
 import type { Msg, Player, RollPlan, ThrowInput } from "../net/protocol";
+import {
+  erasePlayerControllerSlot,
+  MSG_BIND_PLAYER_CONTROLLER_SLOT,
+  MSG_PHONE_CONTROLLER_HELLO,
+  MSG_UNBIND_PLAYER_CONTROLLER_SLOT,
+  phoneControllerAvailableOf,
+  phoneControllerIdInMsg,
+  phoneControllerIdOf,
+  writePhoneControllerAvailable,
+  writePlayerControllerSlot,
+} from "../net/wire";
 import { TARGET_OPTIONS } from "./rules";
 import {
   addPlayer,
@@ -22,7 +33,7 @@ export const PLAYER_COLORS = ["#e63946", "#2a9d8f", "#f4a261", "#457b9d", "#9b5d
 const LANDING_SLACK_MS = 100;
 const MAX_NAME = 24;
 /** Ids are 16 hex chars (see identityKey.ts). */
-const REMOTE_ID_RE = /^[0-9a-f]{16}$/;
+const PHONE_CONTROLLER_ID_RE = /^[0-9a-f]{16}$/;
 
 export type PlanFn = (rollId: string, shooter: string, input: ThrowInput) => RollPlan & { frameCount: number };
 
@@ -129,38 +140,39 @@ export class HostAuthority {
     return [{ t: "roll", plan, game: this.game, landsInMs }];
   }
 
-  /** Make `remoteId` the player's shaker remote. A remote belongs to one player at a time. */
-  pair(from: string, remoteId: unknown): Msg[] {
+  /**
+   * Bind the phone controller `phoneControllerId` to the player `from`: the
+   * PlayerControllerSlot begins. A controller is in at most one slot, so a slot
+   * that held it for another player ends; and a player has one phone, so the
+   * player's earlier slot is replaced.
+   */
+  bindPlayerControllerSlot(from: string, phoneControllerId: unknown): Msg[] {
     const player = this.players.find((p) => p.id === from);
-    if (!player || typeof remoteId !== "string" || !REMOTE_ID_RE.test(remoteId)) return [];
-    if (this.players.some((p) => p.id === remoteId)) return [];
+    if (!player || typeof phoneControllerId !== "string" || !PHONE_CONTROLLER_ID_RE.test(phoneControllerId)) return [];
+    if (this.players.some((p) => p.id === phoneControllerId)) return [];
     for (const p of this.players) {
-      if (p.remoteId === remoteId) {
-        delete p.remoteId;
-        delete p.remoteOnline;
-      }
+      if (phoneControllerIdOf(p) === phoneControllerId) erasePlayerControllerSlot(p);
     }
-    player.remoteId = remoteId;
-    player.remoteOnline = false;
+    writePlayerControllerSlot(player, phoneControllerId);
     return [this.state()];
   }
 
-  unpair(from: string): Msg[] {
+  unbindPlayerControllerSlot(from: string): Msg[] {
     const player = this.players.find((p) => p.id === from);
-    if (!player?.remoteId) return [];
-    delete player.remoteId;
-    delete player.remoteOnline;
+    if (!player || !phoneControllerIdOf(player)) return [];
+    erasePlayerControllerSlot(player);
     return [this.state()];
   }
 
-  /** Called with everyone connected; updates the 📱 badges. */
-  remotesOnline(connected: Set<string>): Msg[] {
+  /** Called with everyone connected: which bound phone controllers are Available. Updates the 📱 badges. */
+  phoneControllersAvailable(connected: Set<string>): Msg[] {
     let changed = false;
     for (const p of this.players) {
-      if (!p.remoteId) continue;
-      const online = connected.has(p.remoteId);
-      if (p.remoteOnline !== online) {
-        p.remoteOnline = online;
+      const phoneControllerId = phoneControllerIdOf(p);
+      if (!phoneControllerId) continue;
+      const available = connected.has(phoneControllerId);
+      if (phoneControllerAvailableOf(p) !== available) {
+        writePhoneControllerAvailable(p, available);
         changed = true;
       }
     }
@@ -169,14 +181,14 @@ export class HostAuthority {
 
   /**
    * Requests addressed to the host. Broadcast-only messages are ignored.
-   * A shaker remote (`remote`, set by the transport) may only ask for the
-   * state and throw for the player it's paired with.
+   * A phone controller (`fromPhoneController`, set by the transport) may only
+   * ask for the state and throw for the player it is bound to.
    */
-  handle(from: string, msg: Msg, remote = false): Msg[] {
-    if (remote) {
-      if (msg.t === "remote-hello") return [this.state()];
+  handle(from: string, msg: Msg, fromPhoneController = false): Msg[] {
+    if (fromPhoneController) {
+      if (msg.t === MSG_PHONE_CONTROLLER_HELLO) return [this.state()];
       if (msg.t !== "throw") return [];
-      const owner = this.players.find((p) => p.remoteId === from);
+      const owner = this.players.find((p) => phoneControllerIdOf(p) === from);
       return owner ? this.throw(owner.id, msg.input) : [];
     }
     switch (msg.t) {
@@ -184,10 +196,10 @@ export class HostAuthority {
         return this.join(from, msg.player ?? {});
       case "throw":
         return this.throw(from, msg.input);
-      case "pair":
-        return this.pair(from, msg.remoteId);
-      case "unpair":
-        return this.unpair(from);
+      case MSG_BIND_PLAYER_CONTROLLER_SLOT:
+        return this.bindPlayerControllerSlot(from, phoneControllerIdInMsg(msg));
+      case MSG_UNBIND_PLAYER_CONTROLLER_SLOT:
+        return this.unbindPlayerControllerSlot(from);
       case "start":
         return from === this.owner() ? this.start(Number(msg.target)) : [];
       case "rematch":

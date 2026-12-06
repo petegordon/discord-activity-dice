@@ -1,17 +1,16 @@
 import { isEnvelope, SERVER_ID, type Msg, type Role, type ServerMsg, type Target } from "./protocol";
+import { CLOSE_NOT_LINKED, isPhoneControllerRole, joinAsPhoneControllerMsg, joinAsPlayerMsg, PHONE_CONTROLLER_ROLE, phoneControllerIdsInPeers, phoneControllerKeyMsg, RELAY_ROLE_PARAM } from "./wire";
 import { Emitter, type Transport, type TransportEvents } from "./transport";
 
 /** Also how the relay spots a dead host: see STALE_MS in the Worker. */
 const PING_MS = 5_000;
 const MAX_BACKOFF_MS = 8_000;
-/** The relay closes a remote whose key no player has registered with this code (worker/src/remotes.ts). */
-const CLOSE_NOT_LINKED = 4003;
 /** After this many tries in a row that never opened, ask for a new ticket (at most once per TICKET_REFRESH_MIN_MS). */
 const UNOPENED_BEFORE_REFRESH = 2;
 const TICKET_REFRESH_MIN_MS = 30_000;
 
 export type RelayOptions = {
-  /** Remotes are never host and aren't players; see SHAKER-REMOTE.md. */
+  /** Phone controllers are never host and aren't players; see PHONE-CONTROLLER.md. */
   role?: Role;
   /** Required for players in Discord rooms (worker/src/roomTicket.ts). */
   ticket?: string;
@@ -27,7 +26,7 @@ export type RelayOptions = {
  * older relay makes the earliest player connection host.
  *
  * The socket's address carries only what the relay needs to route it. The
- * House Tandem session and a remote's key go in the first message instead
+ * House Tandem session and a phone controller's key go in the first message instead
  * (ServerMsg "join"), so they stay out of addresses and request logs.
  */
 export class RelayTransport implements Transport {
@@ -48,10 +47,10 @@ export class RelayTransport implements Transport {
   /** Tries in a row that closed without opening. */
   private unopened = 0;
   private lastTicketRefresh = -Infinity;
-  /** Times in a row the relay turned this remote away. */
+  /** Times in a row the relay turned this phone controller away. */
   private refusals = 0;
-  /** Player only: the hash of our current remote link's key, kept so a reconnect registers it again. */
-  private remoteHash: string | null = null;
+  /** Player only: the hash of our current phone link's key, kept so a reconnect registers it again. */
+  private phoneControllerKeyHash: string | null = null;
 
   constructor(
     private readonly roomId: string,
@@ -76,7 +75,7 @@ export class RelayTransport implements Transport {
     const base = new URL(`${this.apiBase}/relay/${encodeURIComponent(this.roomId)}`, location.href);
     base.protocol = base.protocol === "https:" ? "wss:" : "ws:";
     base.searchParams.set("id", this.selfId);
-    if (this.options.role === "remote") base.searchParams.set("role", "remote");
+    if (isPhoneControllerRole(this.options.role)) base.searchParams.set(RELAY_ROLE_PARAM, PHONE_CONTROLLER_ROLE);
     else base.searchParams.set("key", this.key);
     if (this.ticket) base.searchParams.set("ticket", this.ticket);
     return base.toString();
@@ -84,8 +83,8 @@ export class RelayTransport implements Transport {
 
   /** The first message on every socket. */
   private join(): ServerMsg {
-    if (this.options.role === "remote") return { t: "join", key: this.key };
-    return { t: "join", ...(this.options.ht ? { ht: this.options.ht } : {}), ...(this.remoteHash ? { remote: this.remoteHash } : {}) };
+    if (isPhoneControllerRole(this.options.role)) return joinAsPhoneControllerMsg(this.key);
+    return joinAsPlayerMsg(this.options.ht, this.phoneControllerKeyHash);
   }
 
   private open(resolve?: () => void, reject?: (e: Error) => void) {
@@ -111,12 +110,12 @@ export class RelayTransport implements Transport {
       } catch {
         return;
       }
-      const d = data as { type?: string; ids?: unknown; remotes?: unknown; env?: unknown; server?: unknown };
+      const d = data as { type?: string; ids?: unknown; env?: unknown; server?: unknown };
       if (d.type === "peers" && Array.isArray(d.ids)) {
         const strings = (xs: unknown) => (Array.isArray(xs) ? xs.filter((x): x is string => typeof x === "string") : []);
         this.serverHosted = d.server === true;
         this.refusals = 0;
-        this.onPeers(strings(d.ids), strings(d.remotes));
+        this.onPeers(strings(d.ids), strings(phoneControllerIdsInPeers(d)));
         if (!this.connectedOnce) {
           this.connectedOnce = true;
           resolve?.();
@@ -138,7 +137,7 @@ export class RelayTransport implements Transport {
       }
       let delay: number;
       if (ev?.code === CLOSE_NOT_LINKED) {
-        // No player has this remote's key registered (any more). Keep asking, slowly: the link may come back.
+        // No player has this phone controller's key registered (any more). Keep asking, slowly: the link may come back.
         this.events.emit("status", { kind: "unlinked" });
         delay = Math.min(MAX_BACKOFF_MS, 1000 * 2 ** this.refusals++);
       } else {
@@ -163,8 +162,8 @@ export class RelayTransport implements Transport {
     if (!this.closed) this.open(resolve, reject);
   }
 
-  /** `ids` are players in connection order (the first is host); `remotes` are shaker remotes. */
-  private onPeers(ids: string[], remotes: string[]) {
+  /** `ids` are players in connection order (the first is host). */
+  private onPeers(ids: string[], phoneControllerIds: string[]) {
     const hostId = this.serverHosted ? SERVER_ID : (ids[0] ?? null);
     const isHost = !this.serverHosted && hostId === this.selfId;
     // After a reconnect the host may well be unchanged, but it may have dropped
@@ -174,7 +173,7 @@ export class RelayTransport implements Transport {
     this.hostId = hostId;
     this.isHost = isHost;
     if (changed) this.events.emit("host-change", isHost);
-    if (isHost) this.events.emit("peers", [...ids, ...remotes]);
+    if (isHost) this.events.emit("peers", [...ids, ...phoneControllerIds]);
   }
 
   send(msg: Msg, to: Target) {
@@ -190,12 +189,12 @@ export class RelayTransport implements Transport {
   }
 
   /**
-   * Tell the relay which remote may play for us: the hash of the key in our
-   * remote link, or null for none. Only a remote presenting that key gets in.
+   * Tell the relay which phone controller may play for us: the hash of the key in
+   * our phone link, or null for none. Only a phone controller presenting that key gets in.
    */
-  registerRemote(keyHash: string | null) {
-    this.remoteHash = keyHash;
-    this.toServer({ t: "remote-key", ...(keyHash ? { hash: keyHash } : {}) });
+  registerPhoneController(keyHash: string | null) {
+    this.phoneControllerKeyHash = keyHash;
+    this.toServer(phoneControllerKeyMsg(keyHash));
   }
 
   close() {

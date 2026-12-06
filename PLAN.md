@@ -132,7 +132,7 @@ interface Transport {
 ```
 
 - `PeerJsTransport` — WebRTC data channels; opt-in with `?t=peerjs` since 2026-10-24.
-- `RelayTransport` — WebSocket to a **Cloudflare Durable Object** per room (`/api/relay/<roomId>`), same protocol, simple broadcast. The default for every room since 2026-10-24, after phone remotes on some networks never connected over WebRTC without TURN. A room can't mix transports, so rather than falling back silently, a failed WebRTC join shows a link to the relay version of the room.
+- `RelayTransport` — WebSocket to a **Cloudflare Durable Object** per room (`/api/relay/<roomId>`), same protocol, simple broadcast. The default for every room since 2026-10-24, after phone controllers on some networks never connected over WebRTC without TURN. A room can't mix transports, so rather than falling back silently, a failed WebRTC join shows a link to the relay version of the room.
 - TURN credentials (e.g. Cloudflare Calls TURN) issued short-lived by the Worker.
 
 ---
@@ -343,7 +343,7 @@ discord-activity-dice/
 | **M6** | 7, 11, Doubles game | Reducer, turn order, lobby, scoring, callouts |
 | **M7** | Discord Activity | Developer Portal app, `/api/token`, SDK auth, URL mappings, `instanceId` rooms |
 | **M8** | Resilience & polish | Host migration, Durable Object relay fallback, TURN, mobile perf tuning |
-| **M9** | Shaker remote | Phone browser as a motion controller for a seat in Discord or on a no-motion device. See [SHAKER-REMOTE.md](SHAKER-REMOTE.md) |
+| **M9** | Phone as controller | Phone browser as a motion controller for a player in Discord or on a no-motion device. See [PHONE-CONTROLLER.md](PHONE-CONTROLLER.md) |
 
 ---
 
@@ -356,7 +356,7 @@ discord-activity-dice/
 | M2–M6 | ✅ Built. Unit-tested, plus a headless multi-player e2e (`scripts/e2e.mjs`) on both transports, locally and in production |
 | M7 | ✅ Live in Discord: app `Dice` (ID 1560074262008700930) installed on the GDG Columbus server and launched successfully (2026-10-14) |
 | M8 | ✅ Host migration, relay transport, stale-host eviction, reconnect grace, optional TURN. 🟡 Mobile performance tuning on real devices |
-| M9 | ✅ Shaker remote built (2026-10-15): motion detection, pairing with QR code and link, the `/remote` phone page, relay and PeerJS remote roles, Discord room tickets. Unit tests, plus `scripts/e2e-remote.mjs` passing on both transports. See [SHAKER-REMOTE.md](SHAKER-REMOTE.md) |
+| M9 | ✅ Phone as controller built (2026-10-15): motion detection, connecting a phone with QR code and link, the `/remote` phone page, relay and PeerJS phone controller roles, Discord room tickets. Unit tests, plus `scripts/e2e-phone-controller.mjs` passing on both transports. See [PHONE-CONTROLLER.md](PHONE-CONTROLLER.md) |
 
 Known limitation: if a PeerJS host leaves just as it broadcasts a roll, a player who missed that message may take over from slightly older state, and that roll is lost.
 

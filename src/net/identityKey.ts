@@ -8,7 +8,7 @@
  */
 export const KEY_RE = /^[0-9a-f]{32}$/;
 
-/** SHA-256 of a key, as 64 hex chars. A remote's key is registered with the relay room as this (worker/src/remotes.ts). */
+/** SHA-256 of a key, as 64 hex chars. A phone controller's key is registered with the relay room as this (worker/src/phoneControllers.ts). */
 export async function keyHash(key: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");

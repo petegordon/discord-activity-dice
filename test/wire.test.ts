@@ -4,7 +4,25 @@ import { keyHash, playerIdFromKey } from "../src/net/identityKey";
 import { PeerJsTransport } from "../src/net/peerjs";
 import { RelayTransport } from "../src/net/relay";
 import { Room } from "../src/net/room";
-import { parseRemoteLink, remoteLink } from "../src/remote/link";
+import {
+  bindPlayerControllerSlotMsg,
+  CLOSE_NO_JOIN,
+  CLOSE_NOT_LINKED,
+  joinAsPhoneControllerMsg,
+  joinAsPlayerMsg,
+  peersMsg,
+  PHONE_CONTROLLER_PATH,
+  PHONE_CONTROLLER_ROLE,
+  phoneControllerHelloMsg,
+  phoneControllerKeyMsg,
+  phoneControllerKeyStorageKey,
+  phoneControllerStamp,
+  playerControllerSlotFields,
+  RELAY_ROLE_PARAM,
+  unbindPlayerControllerSlotMsg,
+} from "../src/net/wire";
+import { TABLE_STORAGE_KEY, withPhoneControllerKeyHash } from "../worker/src/wire";
+import { parsePhoneControllerLink, phoneControllerLink } from "../src/phoneController/link";
 import fixture from "./fixtures/wire.json";
 import { fakeCtx, FakeResponse, FakeSocket, stubRuntime } from "./relayFakes";
 
@@ -19,8 +37,11 @@ import { fakeCtx, FakeResponse, FakeSocket, stubRuntime } from "./relayFakes";
  * says hello, shakes and throws, the player reconnects, then unbinds. Every
  * address and every frame, in order, must equal test/fixtures/wire.json.
  *
- * The fixture was captured from the code before the phone-controller rename.
- * A change to it is a change to the protocol. To capture again on purpose:
+ * The fixture's "link", "relay" and "peerjs" sections were captured from the
+ * code before the phone-controller rename. Its "names" section was written by
+ * hand at the rename: the old names themselves, which the code now keeps in
+ * the two wire modules (src/net/wire.ts, worker/src/wire.ts) and nowhere else.
+ * A change to the fixture is a change to the protocol. To capture again on purpose:
  *   WIRE_CAPTURE=1 npx vitest run test/wire.test.ts
  */
 const CAPTURE = !!(globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env.WIRE_CAPTURE;
@@ -215,7 +236,7 @@ function steady(frame: string): string {
 }
 
 const captured: Record<string, unknown> = { ...fixture };
-async function check(name: "link" | "relay" | "peerjs", got: unknown) {
+async function check(name: "names" | "link" | "relay" | "peerjs", got: unknown) {
   if (!CAPTURE) return expect(got).toEqual(fixture[name]);
   const { writeFileSync } = (await import(/* @vite-ignore */ NODE_FS)) as { writeFileSync(path: string, data: string): void };
   const { fileURLToPath } = (await import(/* @vite-ignore */ NODE_URL)) as { fileURLToPath(url: URL): string };
@@ -224,10 +245,33 @@ async function check(name: "link" | "relay" | "peerjs", got: unknown) {
 }
 
 describe("the wire is what it was before the phone-controller rename", () => {
+  it("the names kept in the wire modules", async () => {
+    await check("names", {
+      role: PHONE_CONTROLLER_ROLE,
+      bind: bindPlayerControllerSlotMsg("ID"),
+      unbind: unbindPlayerControllerSlotMsg(),
+      hello: phoneControllerHelloMsg(),
+      key: phoneControllerKeyMsg("HASH"),
+      keyCleared: phoneControllerKeyMsg(null),
+      joinAsPhoneController: joinAsPhoneControllerMsg("KEY"),
+      joinAsPlayer: joinAsPlayerMsg("SESSION", "HASH"),
+      slot: playerControllerSlotFields("ID", true),
+      stamp: phoneControllerStamp(true),
+      peers: peersMsg(["PLAYER"], ["ID"]),
+      path: PHONE_CONTROLLER_PATH,
+      roleParam: RELAY_ROLE_PARAM,
+      closeNoJoin: CLOSE_NO_JOIN,
+      closeNotLinked: CLOSE_NOT_LINKED,
+      phoneKeyInSessionStorage: phoneControllerKeyStorageKey("ROOM"),
+      attachment: withPhoneControllerKeyHash({ id: "PLAYER", joinedAt: 0 }, "HASH"),
+      tableInRoomStorage: TABLE_STORAGE_KEY,
+    });
+  });
+
   it("the phone's link", async () => {
-    const link = remoteLink("WIRE", "relay", KEYS.phone, "https://dice.housetandem.com");
-    const peerLink = remoteLink("WIRE", "peerjs", KEYS.phone, "https://dice.housetandem.com");
-    await check("link", { link, peerLink, parsed: parseRemoteLink(link), parsedPeer: parseRemoteLink(peerLink) });
+    const link = phoneControllerLink("WIRE", "relay", KEYS.phone, "https://dice.housetandem.com");
+    const peerLink = phoneControllerLink("WIRE", "peerjs", KEYS.phone, "https://dice.housetandem.com");
+    await check("link", { link, peerLink, parsed: parsePhoneControllerLink(link), parsedPeer: parsePhoneControllerLink(peerLink) });
   });
 
   it("a relay room: addresses dialled and every frame, both ways", async () => {
@@ -311,10 +355,10 @@ describe("the wire is what it was before the phone-controller rename", () => {
 
     // Alice binds her phone, and the phone opens its link.
     vi.setSystemTime(T0 + 2_000);
-    alice.pair(ids.phone, phoneHash);
+    alice.bindPlayerControllerSlot(ids.phone, phoneHash);
     await pump();
     vi.setSystemTime(T0 + 3_000);
-    const phone = new Room(new RelayTransport("WIRE", ids.phone, KEYS.phone, "/api", { role: "remote" }), { id: ids.phone, key: KEYS.phone, name: "remote" }, noPlan, Date.now, "remote");
+    const phone = new Room(new RelayTransport("WIRE", ids.phone, KEYS.phone, "/api", { role: PHONE_CONTROLLER_ROLE }), { id: ids.phone, key: KEYS.phone, name: "phone controller" }, noPlan, Date.now, PHONE_CONTROLLER_ROLE);
     void phone.join();
     await pump();
 
@@ -336,7 +380,7 @@ describe("the wire is what it was before the phone-controller rename", () => {
 
     // Alice unbinds: the relay closes the phone.
     vi.setSystemTime(T0 + 8_000);
-    alice.unpair();
+    alice.unbindPlayerControllerSlot();
     await pump();
 
     alice.leave();
@@ -361,10 +405,10 @@ describe("the wire is what it was before the phone-controller rename", () => {
     await settle();
 
     vi.setSystemTime(T0 + 2_000);
-    alice.pair(ids.phone);
+    alice.bindPlayerControllerSlot(ids.phone);
     await settle();
     vi.setSystemTime(T0 + 3_000);
-    const phone = new Room(new PeerJsTransport("WIRE", ids.phone, KEYS.phone, {}, "remote"), { id: ids.phone, key: KEYS.phone, name: "remote" }, plan, Date.now, "remote");
+    const phone = new Room(new PeerJsTransport("WIRE", ids.phone, KEYS.phone, {}, PHONE_CONTROLLER_ROLE), { id: ids.phone, key: KEYS.phone, name: "phone controller" }, plan, Date.now, PHONE_CONTROLLER_ROLE);
     void phone.join();
     await settle();
 
@@ -378,12 +422,12 @@ describe("the wire is what it was before the phone-controller rename", () => {
 
     // Bob binds a phone of his own from a client (a request to the host), then unbinds it.
     vi.setSystemTime(T0 + 6_000);
-    bob.pair("c0ffee00c0ffee00");
+    bob.bindPlayerControllerSlot("c0ffee00c0ffee00");
     await settle();
-    bob.unpair();
+    bob.unbindPlayerControllerSlot();
     await settle();
     vi.setSystemTime(T0 + 7_000);
-    alice.unpair();
+    alice.unbindPlayerControllerSlot();
     await settle();
 
     alice.leave();

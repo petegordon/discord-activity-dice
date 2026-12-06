@@ -400,5 +400,62 @@
       "host to phone",
       "{\"from\":\"d65df89f702eec58\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"awaitingThrow\",\"shooterId\":\"d65df89f702eec58\",\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":1,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":1,\"winnerId\":null,\"lastRoll\":{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[3,4],\"total\":7,\"hit\":\"seven\",\"points\":1},\"history\":[{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[3,4],\"total\":7,\"hit\":\"seven\",\"points\":1}],\"firstShooterIndex\":0},\"hostId\":\"d65df89f702eec58\"}}"
     ]
-  ]
+  ],
+  "names": {
+    "role": "remote",
+    "bind": {
+      "t": "pair",
+      "remoteId": "ID"
+    },
+    "unbind": {
+      "t": "unpair"
+    },
+    "hello": {
+      "t": "remote-hello"
+    },
+    "key": {
+      "t": "remote-key",
+      "hash": "HASH"
+    },
+    "keyCleared": {
+      "t": "remote-key"
+    },
+    "joinAsPhoneController": {
+      "t": "join",
+      "key": "KEY"
+    },
+    "joinAsPlayer": {
+      "t": "join",
+      "ht": "SESSION",
+      "remote": "HASH"
+    },
+    "slot": {
+      "remoteId": "ID",
+      "remoteOnline": true
+    },
+    "stamp": {
+      "remote": true
+    },
+    "peers": {
+      "type": "peers",
+      "server": true,
+      "ids": [
+        "PLAYER"
+      ],
+      "remotes": [
+        "ID"
+      ]
+    },
+    "path": "/remote",
+    "roleParam": "role",
+    "closeNoJoin": 4002,
+    "closeNotLinked": 4003,
+    "phoneKeyInSessionStorage": "dice.remote.ROOM",
+    "attachment": {
+      "id": "PLAYER",
+      "joinedAt": 0,
+      "remoteHash": "HASH"
+    },
+    "tableInRoomStorage": "table"
+  }
 }

@@ -43,11 +43,11 @@ async function run(path, failLoads) {
   await ctx.close();
 }
 
-// Phone remote page: one failed load, then it works.
+// Phone-as-controller page (served at /remote; its script chunk is still named "remote"): one failed load, then it works.
 {
   const { page, ctx, loads } = await run("/remote?room=GUARD1&t=relay", 1);
-  await page.waitForSelector("#r-message:not([hidden])", { timeout: 20_000 }); // no key in this link: "Scan the code"
-  check(loads() === 2, "remote page recovered after 1 reload");
+  await page.waitForSelector("#pc-message:not([hidden])", { timeout: 20_000 }); // no key in this link: "Scan the code"
+  check(loads() === 2, "phone-as-controller page recovered after 1 reload");
   await ctx.close();
 }
 

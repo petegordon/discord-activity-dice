@@ -22,7 +22,8 @@ export default defineConfig({
   build: {
     target: "es2022",
     chunkSizeWarningLimit: 1500,
-    // The table, and the phone-only shaker remote (SHAKER-REMOTE.md), served at /remote.
+    // The table, and the phone-as-controller page (PHONE-CONTROLLER.md). That page is served at /remote,
+    // from remote.html: QR codes and shared links point there, so the file and the entry keep their names.
     rollupOptions: { input: { main: "index.html", remote: "remote.html" } },
   },
 });

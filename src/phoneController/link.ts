@@ -1,9 +1,10 @@
 import { KEY_RE } from "../net/identityKey";
 import type { TransportKind } from "../net/transport";
+import { PHONE_CONTROLLER_PATH } from "../net/wire";
 import { inDiscord } from "../platform/env";
 
 /**
- * Where phones open the remote. Inside Discord, location.origin is the
+ * Where phones open the phone-as-controller page. Inside Discord, location.origin is the
  * Activity proxy (*.discordsays.com), which a phone browser can't use.
  */
 export function publicOrigin(): string {
@@ -13,20 +14,21 @@ export function publicOrigin(): string {
 }
 
 /**
- * The remote's key goes in the fragment, which browsers never send to a
+ * The link to the phone-as-controller page (/remote, a path that stays: see
+ * net/wire.ts). The phone controller's key goes in the fragment, which browsers never send to a
  * server, so it stays out of request logs and link previews.
  */
-export function remoteLink(room: string, transport: TransportKind, key: string, origin = publicOrigin()): string {
-  const url = new URL("/remote", origin);
+export function phoneControllerLink(room: string, transport: TransportKind, key: string, origin = publicOrigin()): string {
+  const url = new URL(PHONE_CONTROLLER_PATH, origin);
   url.searchParams.set("room", room);
   url.searchParams.set("t", transport);
   url.hash = `k=${key}`;
   return url.toString();
 }
 
-export type RemoteParams = { room: string; transport: TransportKind; key: string | null };
+export type PhoneControllerLinkParams = { room: string; transport: TransportKind; key: string | null };
 
-export function parseRemoteLink(href: string): RemoteParams | null {
+export function parsePhoneControllerLink(href: string): PhoneControllerLinkParams | null {
   const url = new URL(href);
   const room = (url.searchParams.get("room") ?? "").replace(/[^A-Za-z0-9]/g, "").slice(0, 40);
   if (!room) return null;

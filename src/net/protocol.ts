@@ -1,18 +1,32 @@
 import type { Faces } from "../game/rules";
 import type { GameState } from "../game/sevenElevenDoubles";
 import type { Quat, Vec3 } from "../dice/faces";
+import {
+  MSG_BIND_PLAYER_CONTROLLER_SLOT,
+  MSG_PHONE_CONTROLLER_HELLO,
+  MSG_UNBIND_PLAYER_CONTROLLER_SLOT,
+  type BindPlayerControllerSlotMsg,
+  type PhoneControllerHelloMsg,
+  type PlayerControllerSlotFields,
+  type SenderStamp,
+  type UnbindPlayerControllerSlotMsg,
+} from "./wire";
 
+export type { Role, ServerMsg } from "./wire";
+
+/**
+ * A person at the table. A player's phone controller, when one is bound, is
+ * carried on the player as two fields with older names: read and write them
+ * through wire.ts (phoneControllerIdOf, phoneControllerAvailableOf, …). See
+ * PHONE-CONTROLLER.md.
+ */
 export type Player = {
   id: string;
   name: string;
   avatarUrl?: string;
   color: string;
   joinedAt: number;
-  /** Id of the phone paired as this player's shaker remote (see SHAKER-REMOTE.md). */
-  remoteId?: string;
-  /** Whether that phone is connected right now. */
-  remoteOnline?: boolean;
-};
+} & PlayerControllerSlotFields;
 
 /** A throw gesture, already reduced to table space. See input/throw.ts. */
 export type ThrowInput = {
@@ -45,12 +59,12 @@ export type Msg =
   | { t: "throw"; input: ThrowInput }
   /** host → all. `game` is the state to show once the dice settle, about `landsInMs` after this arrives. */
   | { t: "roll"; plan: RollPlan; game: GameState; landsInMs?: number }
-  /** player → host: make this remote id my shaker remote, replacing any other */
-  | { t: "pair"; remoteId: string }
-  /** player → host: forget my shaker remote */
-  | { t: "unpair" }
-  /** remote → host, on (re)connect: please send the current state */
-  | { t: "remote-hello" }
+  /** player → host: bind this phone controller to me, replacing any other (wire.ts) */
+  | BindPlayerControllerSlotMsg
+  /** player → host: unbind my phone controller (wire.ts) */
+  | UnbindPlayerControllerSlotMsg
+  /** phone controller → host, on (re)connect: please send the current state (wire.ts) */
+  | PhoneControllerHelloMsg
   /** table owner → server host (relay rooms): start a match */
   | { t: "start"; target: number }
   /** table owner → server host (relay rooms): back to the lobby after a match */
@@ -63,36 +77,35 @@ export type Msg =
 export type Target = "host" | "all";
 
 /**
- * Client → the relay room itself (`{ to: "server", msg }`), never relayed to anyone.
- * join: the first message on every relay socket. A remote sends the key from its
- *   link (so it is never in the socket's address); a player sends its House Tandem
- *   session, if it has one, and the hash of its current remote key, if any.
- * remote-key: a player made a new remote link (`hash`: SHA-256 of its key, hex)
- *   or unpaired (no hash). Only a remote presenting that key may join and play
- *   for them (worker/src/remotes.ts).
+ * The relay or the PeerJS host stamps an envelope when its sender connected as
+ * a phone controller (SenderStamp in wire.ts; read it with isFromPhoneController).
+ * The stamp is never taken from the sender.
  */
-export type ServerMsg =
-  | { t: "join"; key?: string; ht?: string; remote?: string }
-  | { t: "remote-key"; hash?: string };
-
-/**
- * `remote` is set by the relay or the PeerJS host when the sender connected
- * as a shaker remote. It is never taken from the sender.
- */
-export type Envelope = { from: string; to: Target; msg: Msg; remote?: boolean };
+export type Envelope = { from: string; to: Target; msg: Msg } & SenderStamp;
 
 /** The only message type a non-host may broadcast; transports drop the rest. */
 export const CLIENT_BROADCASTS: ReadonlySet<string> = new Set(["shake"]);
 
-const MSG_TYPES = new Set(["hello", "state", "shake", "throw", "roll", "pair", "unpair", "remote-hello", "start", "rematch", "achievement", "playtime"]);
+const MSG_TYPES = new Set<string>([
+  "hello",
+  "state",
+  "shake",
+  "throw",
+  "roll",
+  MSG_BIND_PLAYER_CONTROLLER_SLOT,
+  MSG_UNBIND_PLAYER_CONTROLLER_SLOT,
+  MSG_PHONE_CONTROLLER_HELLO,
+  "start",
+  "rematch",
+  "achievement",
+  "playtime",
+]);
 
 /**
  * In relay rooms the Durable Object is the host (it picks the dice and keeps
  * score), so a tampered browser can't fake a roll. Its messages come from this id.
  */
 export const SERVER_ID = "server";
-
-export type Role = "player" | "remote";
 
 /** Light structural validation for anything arriving off the wire. */
 export function isEnvelope(value: unknown): value is Envelope {

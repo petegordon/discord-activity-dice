@@ -11,6 +11,7 @@ export type Lifetime = {
   rolls: number;
   matches: number;
   wins: number;
+  /** Rolls thrown from a phone controller. Like the "shaker" achievement id, this name is saved on players' accounts, so it stays. */
   shakerRolls: number;
   /** Bit (face - 1) set once that double has been rolled. 63 = all six. */
   doubles: number;
@@ -100,11 +101,11 @@ export function lifetimeEarned(l: Lifetime): string[] {
  * The shooter's achievements from one roll. Updates `track` in place.
  * `next` is the state after the roll.
  */
-export function evaluateRoll(roll: RollRecord, next: GameState, track: Track, viaRemote: boolean): Outcome {
+export function evaluateRoll(roll: RollRecord, next: GameState, track: Track, viaPhoneController: boolean): Outcome {
   const earned = ["first_roll"];
   const add: Record<string, number> = { rolls: 1 };
   const delta: Delta = { add };
-  if (viaRemote) add.shakerRolls = 1;
+  if (viaPhoneController) add.shakerRolls = 1;
   if (roll.hit === "seven") earned.push("lucky_seven");
   if (roll.hit === "eleven") earned.push("eleven_heaven");
   if (roll.hit === "doubles") {

@@ -6,8 +6,17 @@ import { RelayTransport } from "../src/net/relay";
 import { Room } from "../src/net/room";
 import { Emitter, type Transport, type TransportEvents, type TransportStatus } from "../src/net/transport";
 import { MESSAGE_BURST, MESSAGES_PER_SECOND, newBucket, take, withinLimit } from "../worker/src/limits";
-import type { Attachment } from "../worker/src/peers";
-import { registration, remoteOwner, REMOTE_GRACE_MS, reviewRemotes } from "../worker/src/remotes";
+import {
+  bindPlayerControllerSlotMsg,
+  joinAsPhoneControllerMsg,
+  joinAsPlayerMsg,
+  PHONE_CONTROLLER_ROLE,
+  peersMsg,
+  phoneControllerKeyMsg,
+  RELAY_ROLE_PARAM,
+} from "../src/net/wire";
+import { PHONE_CONTROLLER_GRACE_MS, phoneControllerOwner, registration, reviewPhoneControllers } from "../worker/src/phoneControllers";
+import { withPhoneControllerKeyHash, type Attachment } from "../worker/src/wire";
 
 class Sock {
   static OPEN = 1;
@@ -28,8 +37,8 @@ class Sock {
     this.readyState = 1;
     this.onopen?.();
   }
-  peers(ids: string[], remotes: string[] = []) {
-    this.onmessage?.({ data: JSON.stringify({ type: "peers", ids, remotes }) });
+  peers(ids: string[], phoneControllerIds: string[] = []) {
+    this.onmessage?.({ data: JSON.stringify(peersMsg(ids, phoneControllerIds, false)) });
   }
   drop(code?: number) {
     this.readyState = 3;
@@ -53,15 +62,15 @@ afterEach(() => {
 });
 
 describe("what a relay socket says first", () => {
-  it("a player: its session and its remote key's hash, in a message; neither is in the address", async () => {
+  it("a player: its session and its phone controller key's hash, in a message; neither is in the address", async () => {
     const relay = new RelayTransport("ROOM", "a", "playerkey", "/api", { ht: "session-token" });
     void relay.connect();
     expect(last().url).toBe("wss://game.example/api/relay/ROOM?id=a&key=playerkey");
     last().open();
-    expect(last().messages).toEqual([{ to: "server", msg: { t: "join", ht: "session-token" } }]);
+    expect(last().messages).toEqual([{ to: "server", msg: joinAsPlayerMsg("session-token") }]);
 
-    relay.registerRemote("f".repeat(64));
-    expect(last().messages.at(-1)).toEqual({ to: "server", msg: { t: "remote-key", hash: "f".repeat(64) } });
+    relay.registerPhoneController("f".repeat(64));
+    expect(last().messages.at(-1)).toEqual({ to: "server", msg: phoneControllerKeyMsg("f".repeat(64)) });
 
     // A reconnect says both again.
     last().peers(["a"]);
@@ -69,10 +78,10 @@ describe("what a relay socket says first", () => {
     await vi.advanceTimersByTimeAsync(600);
     expect(Sock.all).toHaveLength(2);
     last().open();
-    expect(last().messages).toEqual([{ to: "server", msg: { t: "join", ht: "session-token", remote: "f".repeat(64) } }]);
+    expect(last().messages).toEqual([{ to: "server", msg: joinAsPlayerMsg("session-token", "f".repeat(64)) }]);
 
-    relay.registerRemote(null);
-    expect(last().messages.at(-1)).toEqual({ to: "server", msg: { t: "remote-key" } });
+    relay.registerPhoneController(null);
+    expect(last().messages.at(-1)).toEqual({ to: "server", msg: phoneControllerKeyMsg() });
     relay.close();
   });
 
@@ -80,23 +89,23 @@ describe("what a relay socket says first", () => {
     const relay = new RelayTransport("ROOM", "a", "playerkey", "/api");
     void relay.connect();
     last().open();
-    expect(last().messages).toEqual([{ to: "server", msg: { t: "join" } }]);
+    expect(last().messages).toEqual([{ to: "server", msg: joinAsPlayerMsg() }]);
     relay.close();
   });
 
-  it("a remote: the key from its link, in a message and not in the address", () => {
-    const relay = new RelayTransport("ROOM", "r1", "remotekey", "/api", { role: "remote" });
+  it("a phone controller: the key from its link, in a message and not in the address", () => {
+    const relay = new RelayTransport("ROOM", "r1", "phonekey", "/api", { role: PHONE_CONTROLLER_ROLE });
     void relay.connect();
-    expect(last().url).toBe("wss://game.example/api/relay/ROOM?id=r1&role=remote");
+    expect(last().url).toBe(`wss://game.example/api/relay/ROOM?id=r1&${RELAY_ROLE_PARAM}=${PHONE_CONTROLLER_ROLE}`);
     last().open();
-    expect(last().messages).toEqual([{ to: "server", msg: { t: "join", key: "remotekey" } }]);
+    expect(last().messages).toEqual([{ to: "server", msg: joinAsPhoneControllerMsg("phonekey") }]);
     relay.close();
   });
 });
 
-describe("a remote the relay turns away", () => {
+describe("a phone controller the relay turns away", () => {
   it("says it is not linked and keeps asking, more and more slowly, until the link works", async () => {
-    const relay = new RelayTransport("ROOM", "r1", "remotekey", "/api", { role: "remote" });
+    const relay = new RelayTransport("ROOM", "r1", "phonekey", "/api", { role: PHONE_CONTROLLER_ROLE });
     const seen: TransportStatus["kind"][] = [];
     relay.on("status", (s) => seen.push(s.kind));
     let joined = false;
@@ -130,7 +139,7 @@ describe("a remote the relay turns away", () => {
     expect(Sock.all).toHaveLength(count);
     await vi.advanceTimersByTimeAsync(200);
 
-    // The player pairs it again: the next try gets in.
+    // The player binds it again: the next try gets in.
     last().open();
     last().peers(["a"], ["r1"]);
     await vi.advanceTimersByTimeAsync(0);
@@ -226,24 +235,24 @@ class FakeTransport implements Transport {
   send(msg: Msg, to: Target) {
     this.sent.push({ msg, to });
   }
-  registerRemote(hash: string | null) {
+  registerPhoneController(hash: string | null) {
     this.registered.push(hash);
   }
   close() {}
 }
 
-describe("Room and the remote key", () => {
-  it("registers the key's hash before asking to pair, and clears it on unpair", async () => {
+describe("Room and the phone controller key", () => {
+  it("registers the key's hash before asking to bind, and clears it on unbind", async () => {
     const t = new FakeTransport();
     const room = new Room(t, { id: "a", key: "k", name: "A" }, ...roomArgs());
     t.events.emit("host-change", false);
     const key = "0123456789abcdef0123456789abcdef";
     const hash = await keyHash(key);
     expect(hash.slice(0, 16)).toBe(await playerIdFromKey(key));
-    room.pair(hash.slice(0, 16), hash);
+    room.bindPlayerControllerSlot(hash.slice(0, 16), hash);
     expect(t.registered).toEqual([hash]);
-    expect(t.sent.at(-1)).toEqual({ msg: { t: "pair", remoteId: hash.slice(0, 16) }, to: "host" });
-    room.unpair();
+    expect(t.sent.at(-1)).toEqual({ msg: bindPlayerControllerSlotMsg(hash.slice(0, 16)), to: "host" });
+    room.unbindPlayerControllerSlot();
     expect(t.registered).toEqual([hash, null]);
   });
 });
@@ -320,54 +329,54 @@ describe("the per-socket message allowance", () => {
   });
 });
 
-describe("which remotes a room takes (worker/src/remotes.ts)", () => {
+describe("which phone controllers a room takes (worker/src/phoneControllers.ts)", () => {
   const H = "a".repeat(64);
   const RID = H.slice(0, 16);
   const sock = (att: Partial<Attachment> & { id: string }) => ({ att: { joinedAt: 0, ...att } as Attachment });
-  const player = (id: string, remoteHash?: string) => sock({ id, role: "player", joined: true, ...(remoteHash ? { remoteHash } : {}) });
+  const player = (id: string, keyHash?: string) => ({ att: withPhoneControllerKeyHash({ id, joinedAt: 0, role: "player", joined: true }, keyHash ?? null) });
 
-  it("a registration must be a hash, and its remote id can't be anyone else's", () => {
+  it("a registration must be a hash, and its phone controller id can't be anyone else's", () => {
     expect(registration([player("p1")], "p1", H)).toBe(H);
     expect(registration([player("p1", H)], "p1", null)).toBeNull();
     expect(registration([player("p1")], "p1", "abc")).toBeUndefined();
     expect(registration([player("p1")], "p1", RID + "Z".repeat(48))).toBeUndefined();
-    // Another player already registered a key with that remote id.
+    // Another player already registered a key with that phone controller id.
     expect(registration([player("p1", H), player("p2")], "p2", RID + "0".repeat(48))).toBeUndefined();
-    // A remote with that id is playing for another player.
-    expect(registration([player("p2"), sock({ id: RID, role: "remote", owner: "p1", keyHash: H })], "p2", H)).toBeUndefined();
-    // A player's own id is never a remote id.
+    // A phone controller with that id is playing for another player.
+    expect(registration([player("p2"), sock({ id: RID, role: PHONE_CONTROLLER_ROLE, owner: "p1", keyHash: H })], "p2", H)).toBeUndefined();
+    // A player's own id is never a phone controller id.
     expect(registration([player("p1"), player(RID)], "p1", H)).toBeUndefined();
     // Registering the same key again is fine.
     expect(registration([player("p1", H)], "p1", H)).toBe(H);
   });
 
-  it("a remote is owned by the player whose registration matches the whole hash", () => {
-    expect(remoteOwner([player("p1", H)], RID, H)).toEqual({ owner: "p1" });
-    expect(remoteOwner([player("p1", H)], "f".repeat(16), H)).toBeNull();
-    expect(remoteOwner([player("p1", RID + "0".repeat(48))], RID, H)).toBeNull();
-    expect(remoteOwner([player("p1")], RID, H)).toBeNull();
-    // A remote still waiting to join doesn't vouch for another.
-    expect(remoteOwner([sock({ id: RID, role: "remote", pending: true })], RID, H)).toBeNull();
+  it("a phone controller is owned by the player whose registration matches the whole hash", () => {
+    expect(phoneControllerOwner([player("p1", H)], RID, H)).toEqual({ owner: "p1" });
+    expect(phoneControllerOwner([player("p1", H)], "f".repeat(16), H)).toBeNull();
+    expect(phoneControllerOwner([player("p1", RID + "0".repeat(48))], RID, H)).toBeNull();
+    expect(phoneControllerOwner([player("p1")], RID, H)).toBeNull();
+    // A phone controller still waiting to join doesn't vouch for another.
+    expect(phoneControllerOwner([sock({ id: RID, role: PHONE_CONTROLLER_ROLE, pending: true })], RID, H)).toBeNull();
     // One already here does, while its player is away.
-    expect(remoteOwner([sock({ id: RID, role: "remote", owner: "p1", keyHash: H, orphanedAt: 5 })], RID, H)).toEqual({ owner: "p1", orphanedAt: 5 });
+    expect(phoneControllerOwner([sock({ id: RID, role: PHONE_CONTROLLER_ROLE, owner: "p1", keyHash: H, orphanedAt: 5 })], RID, H)).toEqual({ owner: "p1", orphanedAt: 5 });
   });
 
-  it("a remote stays while its player holds the registration, and for a while after the player drops", () => {
-    const remote = sock({ id: RID, role: "remote", owner: "p1", keyHash: H });
-    expect(reviewRemotes([player("p1", H), remote], 0)).toEqual({ close: [], update: [] });
-    expect(reviewRemotes([player("p1"), remote], 0).close).toEqual([remote]);
-    expect(reviewRemotes([player("p1", "b".repeat(64)), remote], 0).close).toEqual([remote]);
+  it("a phone controller stays while its player holds the registration, and for a while after the player drops", () => {
+    const phone = sock({ id: RID, role: PHONE_CONTROLLER_ROLE, owner: "p1", keyHash: H });
+    expect(reviewPhoneControllers([player("p1", H), phone], 0)).toEqual({ close: [], update: [] });
+    expect(reviewPhoneControllers([player("p1"), phone], 0).close).toEqual([phone]);
+    expect(reviewPhoneControllers([player("p1", "b".repeat(64)), phone], 0).close).toEqual([phone]);
 
     // The player is gone, or back but hasn't said its first message yet.
     for (const others of [[], [sock({ id: "p1", role: "player" })]]) {
-      const gone = reviewRemotes([...others, remote], 1000);
+      const gone = reviewPhoneControllers([...others, phone], 1000);
       expect(gone.close).toEqual([]);
-      expect(gone.update).toEqual([{ sock: remote, att: { ...remote.att, orphanedAt: 1000 } }]);
+      expect(gone.update).toEqual([{ sock: phone, att: { ...phone.att, orphanedAt: 1000 } }]);
     }
-    const orphan = sock({ ...remote.att, orphanedAt: 1000 });
-    expect(reviewRemotes([orphan], 1000 + REMOTE_GRACE_MS).close).toEqual([]);
-    expect(reviewRemotes([orphan], 1001 + REMOTE_GRACE_MS).close).toEqual([orphan]);
+    const orphan = sock({ ...phone.att, orphanedAt: 1000 });
+    expect(reviewPhoneControllers([orphan], 1000 + PHONE_CONTROLLER_GRACE_MS).close).toEqual([]);
+    expect(reviewPhoneControllers([orphan], 1001 + PHONE_CONTROLLER_GRACE_MS).close).toEqual([orphan]);
     // Back in time, with the same key.
-    expect(reviewRemotes([player("p1", H), orphan], 5000).update).toEqual([{ sock: orphan, att: remote.att }]);
+    expect(reviewPhoneControllers([player("p1", H), orphan], 5000).update).toEqual([{ sock: orphan, att: phone.att }]);
   });
 });

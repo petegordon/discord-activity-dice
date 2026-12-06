@@ -44,7 +44,7 @@ const split = () => {
     w = Math.round(h * PHONE);
   return [{ x: 1200, y: 70, w, h, r: 40 }];
 };
-const remote = () => {
+const phoneController = () => {
   if (TALL) {
     // The phone overlaps the table's empty bottom-right corner, picture-in-picture.
     const w = 960,
@@ -161,15 +161,15 @@ function plan(log) {
     });
   }
 
-  // The shaker remote: pair with the QR code, then throw from the phone.
+  // Phone as controller: connect with the QR code, then throw from the phone.
   const connect = find("connect");
   if (connect) {
-    const paired = find("paired");
+    const connected = find("phone-controller-connected");
     segs.push({
-      layout: remote(),
+      layout: phoneController(),
       clips: ["table", "phone"],
-      from: s(find("pair-open").t) + 0.6,
-      to: s(paired.t) + 1.4,
+      from: s(find("phone-sheet-open").t) + 0.6,
+      to: s(connected.t) + 1.4,
       captions: [
         {
           title: "On a laptop or in Discord?",
@@ -177,11 +177,11 @@ function plan(log) {
         },
       ],
     });
-    const land = find("remote-landed", (m) => !!m.hit) ?? find("remote-landed");
+    const land = find("phone-controller-landed", (m) => !!m.hit) ?? find("phone-controller-landed");
     const shake = before("shake", land.t),
       flick = before("flick", land.t);
     segs.push({
-      layout: remote(),
+      layout: phoneController(),
       clips: ["table", "phone"],
       from: s(shake.t) - 0.5,
       to: s(land.t) + 1.8,
@@ -234,14 +234,14 @@ function backgroundHtml(layout) {
 
 function captionHtml(c, layout) {
   if (TALL) {
-    return `<div style="position:absolute;left:70px;right:70px;top:${layout === "remote" ? 150 : 170}px;height:${layout === "split" ? 300 : 360}px;display:flex;flex-direction:column;justify-content:center;text-align:center;gap:18px">
+    return `<div style="position:absolute;left:70px;right:70px;top:${layout === "phone-controller" ? 150 : 170}px;height:${layout === "split" ? 300 : 360}px;display:flex;flex-direction:column;justify-content:center;text-align:center;gap:18px">
       <h1 style="font-size:${c.title.length > 34 ? 66 : 76}px">${c.title}</h1>${c.sub ? `<div class="sub" style="font-size:40px;line-height:1.25">${c.sub}</div>` : ""}</div>`;
   }
   if (layout === "split") {
     return `<div style="position:absolute;left:150px;width:930px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;gap:26px">
       <h1 style="font-size:76px">${c.title}</h1>${c.sub ? `<div class="sub" style="font-size:38px;line-height:1.3">${c.sub}</div>` : ""}</div>`;
   }
-  const top = layout === "remote" ? 34 : 44;
+  const top = layout === "phone-controller" ? 34 : 44;
   return `<div style="position:absolute;left:0;right:0;top:${top}px;text-align:center">
     <h1 style="font-size:${c.sub ? 58 : 64}px">${c.title}</h1>${c.sub ? `<div class="sub" style="font-size:34px;margin-top:10px">${c.sub}</div>` : ""}</div>`;
 }
@@ -304,7 +304,7 @@ async function renderStills(dir, segs) {
       seg.layout.length === 1
         ? "split"
         : seg.layout.length === 2
-          ? "remote"
+          ? "phone-controller"
           : "trio";
     const caps = seg.captions ?? [seg.caption];
     for (const [j, c] of caps.entries())

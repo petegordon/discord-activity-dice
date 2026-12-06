@@ -74,7 +74,7 @@ for (; rolls < 80; rolls++) {
   let shooter = null;
   for (const p of players) if ((await p.page.evaluate(() => window.dice.self.id)) === shooterId) shooter = p;
   await shooter.page.waitForSelector("#quick-roll:not([hidden])", { timeout: 15_000 });
-  // Without motion sensors the cup is hidden in favour of the phone remote (tested in e2e-remote.mjs).
+  // Without motion sensors the cup is hidden in favour of phone as controller (tested in e2e-phone-controller.mjs).
   await shooter.page.click("#quick-roll");
   if (rolls === 0) {
     await players[0].page.waitForTimeout(450);

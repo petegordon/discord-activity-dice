@@ -17,6 +17,7 @@ import {
 import { HostAuthority, type PlanFn } from "../../src/game/host";
 import { createGame, type GameState } from "../../src/game/sevenElevenDoubles";
 import { SERVER_ID, type Msg, type Player } from "../../src/net/protocol";
+import { MSG_PHONE_CONTROLLER_HELLO, type Role } from "../../src/net/wire";
 
 /** How long a player who disconnects has to come back before being dropped. Matches the client's. */
 export const RECONNECT_GRACE_MS = 8_000;
@@ -47,7 +48,7 @@ export const MAX_PLAYTIME_REPORT_S = 600;
 export const MIN_PLAYTIME_GAP_MS = 20_000;
 
 /** One connected socket. `userId` and `loginId` are set by the Worker after it verified a sign-in. */
-export type Conn = { id: string; role: "player" | "remote"; userId?: string; loginId?: number | null };
+export type Conn = { id: string; role: Role; userId?: string; loginId?: number | null };
 
 /** What survives the Durable Object being evicted. */
 export type Saved = {
@@ -62,7 +63,7 @@ export type Saved = {
 export type TableDeps = {
   plan: PlanFn;
   broadcast: (msgs: Msg[]) => void;
-  /** To one connection only (a remote asking for the state). Falls back to broadcast. */
+  /** To one connection only (a phone controller asking for the state). Falls back to broadcast. */
   send?: (to: string, msgs: Msg[]) => void;
   save: (s: Saved) => void;
   ht?: HouseTandem;
@@ -130,7 +131,7 @@ export class TableServer {
     };
   }
 
-  /** Everyone connected right now (players and remotes). */
+  /** Everyone connected right now (players and phone controllers). */
   connected(conns: Conn[]) {
     for (const c of conns) {
       if (c.role !== "player" || !c.userId) continue;
@@ -139,7 +140,7 @@ export class TableServer {
       else this.logins.delete(c.id);
     }
     const present = new Set(conns.map((c) => c.id));
-    const msgs = this.authority.remotesOnline(present);
+    const msgs = this.authority.phoneControllersAvailable(present);
     const t = this.now();
     for (const p of this.authority.players) {
       if (present.has(p.id)) this.missingSince.delete(p.id);
@@ -170,33 +171,33 @@ export class TableServer {
   }
 
   /** A request addressed to the host. */
-  handle(conn: Conn, msg: Msg, remote: boolean) {
+  handle(conn: Conn, msg: Msg, fromPhoneController: boolean) {
     if (msg.t === "playtime") {
-      if (!remote) this.playtime(conn, msg.s);
+      if (!fromPhoneController) this.playtime(conn, msg.s);
       return;
     }
-    // A remote asking what the table looks like: answered to it alone. Nothing changed,
+    // A phone controller asking what the table looks like: answered to it alone. Nothing changed,
     // so nothing is saved and nobody else hears it.
-    if (remote && msg.t === "remote-hello") {
+    if (fromPhoneController && msg.t === MSG_PHONE_CONTROLLER_HELLO) {
       const reply = this.authority.handle(conn.id, msg, true);
       if (reply.length) (this.deps.send ?? ((_to, m) => this.deps.broadcast(m)))(conn.id, reply);
       return;
     }
     const prev = this.authority.game;
-    const msgs = this.authority.handle(conn.id, msg, remote);
+    const msgs = this.authority.handle(conn.id, msg, fromPhoneController);
     if (!msgs.length) return;
     const next = this.authority.game;
     if (prev.phase !== "awaitingThrow" && next.phase === "awaitingThrow") resetMatch(this.tracks);
     this.out(msgs, true);
     for (const m of msgs) {
-      if (m.t === "roll") this.onRoll(m.plan.shooter, prev, m.game, remote && msg.t === "throw");
+      if (m.t === "roll") this.onRoll(m.plan.shooter, prev, m.game, fromPhoneController && msg.t === "throw");
     }
   }
 
   /**
    * Time in game for a signed-in player. The user id and login are the ones the
    * Worker verified for this socket, never anything the client sent; guests and
-   * remotes count nothing. The account service caps deltas to real time.
+   * phone controllers count nothing. The account service caps deltas to real time.
    */
   private playtime(conn: Conn, s: unknown) {
     const ht = this.deps.ht;
@@ -230,11 +231,11 @@ export class TableServer {
     return t;
   }
 
-  private onRoll(shooter: string, prev: GameState, next: GameState, viaRemote: boolean) {
+  private onRoll(shooter: string, prev: GameState, next: GameState, viaPhoneController: boolean) {
     const record = next.lastRoll;
     if (!record) return;
     for (const id of next.turnOrder) this.track(id);
-    const outcomes = new Map<string, Outcome>([[shooter, evaluateRoll(record, next, this.track(shooter), viaRemote)]]);
+    const outcomes = new Map<string, Outcome>([[shooter, evaluateRoll(record, next, this.track(shooter), viaPhoneController)]]);
     trackDeficits(next, this.tracks);
     if (prev.phase === "awaitingThrow" && next.phase === "matchOver") {
       for (const [id, o] of evaluateMatchEnd(next, this.tracks, this.accounts)) {

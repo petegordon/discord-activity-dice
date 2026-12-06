@@ -3,13 +3,30 @@ import { ACHIEVEMENTS } from "../../src/achievements/defs";
 import { planRoll } from "../../src/dice/plan";
 import { KEY_RE, keyHash, verifyPlayerKey } from "../../src/net/identityKey";
 import { CLIENT_BROADCASTS, isEnvelope, SERVER_ID, type Msg } from "../../src/net/protocol";
+import {
+  CLOSE_NO_JOIN,
+  CLOSE_NOT_LINKED,
+  isPhoneControllerRole,
+  MSG_BIND_PLAYER_CONTROLLER_SLOT,
+  peersMsg,
+  PHONE_CONTROLLER_ROLE,
+  phoneControllerIdInMsg,
+  phoneControllerIdOf,
+  phoneControllerKeyHashInJoin,
+  phoneControllerStamp,
+  roleInRelayAddress,
+  SERVER_MSG_JOIN,
+  SERVER_MSG_PHONE_CONTROLLER_KEY,
+  type ServerMsgReceived,
+} from "../../src/net/wire";
 import { userInInstance } from "./discordInstance";
 import { CLOSE_TOO_MANY, clientAddress, newBucket, take, withinLimit, type Bucket, type RateLimiter, playerKey } from "./limits";
-import { loginIdOf, splitPeers, type Attachment } from "./peers";
-import { CLOSE_NO_JOIN, CLOSE_NOT_LINKED, MAX_WAITING, registration, remoteIdOf, remoteOwner, reviewRemotes } from "./remotes";
+import { loginIdOf, splitPeers } from "./peers";
+import { MAX_WAITING, phoneControllerIdFromKeyHash, phoneControllerOwner, registration, reviewPhoneControllers } from "./phoneControllers";
 import { DISCORD_ROOM_RE, discordRoom, readRoomTicket, roomTicket } from "./roomTicket";
 import { RANGED_RE, withRanges } from "./ranges";
 import { TableServer, type HouseTandem, type Saved } from "./table";
+import { phoneControllerKeyHashOf, TABLE_STORAGE_KEY, withPhoneControllerKeyHash, type Attachment } from "./wire";
 
 export interface Env {
   RELAY: DurableObjectNamespace<RelayRoom>;
@@ -32,7 +49,7 @@ export interface Env {
 const ROOM_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_MESSAGE_BYTES = 64 * 1024;
-/** Players plus their shaker remotes. */
+/** Players plus their phone controllers. */
 const MAX_SOCKETS_PER_ROOM = 48;
 /** Set by this Worker (never by the client) for a verified House Tandem account. */
 const USER_HEADER = "x-ht-user";
@@ -76,10 +93,10 @@ export default {
       const id = url.searchParams.get("id") ?? "";
       if (!ROOM_RE.test(room) || !ID_RE.test(id)) return json({ error: "bad room or id" }, 400);
       if (!(await withinLimit(env.ROOM_RATE, clientAddress(req)))) return json({ error: "too many connections" }, 429);
-      const role = url.searchParams.get("role") === "remote" ? "remote" : "player";
+      const role = roleInRelayAddress(url);
       let userId: string | undefined;
       let loginId: number | null = null;
-      // A remote shows the room its key in its first message (worker/src/remotes.ts); nothing of it is in the address.
+      // A phone controller shows the room its key in its first message (worker/src/phoneControllers.ts); nothing of it is in the address.
       if (role === "player") {
         // The id must be derived from the caller's secret key, so nobody can join as (or kick) someone else.
         if (!(await verifyPlayerKey(id, url.searchParams.get("key")))) return json({ error: "bad key" }, 403);
@@ -247,8 +264,8 @@ type Sock = { ws: WebSocket; att: Attachment };
 /**
  * One instance per room, and the room's host: it runs the game (TableServer),
  * so the dice are picked here and no browser can fake a roll or a win. It
- * relays shakes between sockets and tells everyone who's connected. Shaker
- * remotes act for the player whose key they presented (worker/src/remotes.ts).
+ * relays shakes between sockets and tells everyone who's connected. Phone
+ * controllers act for the player whose key they presented (worker/src/phoneControllers.ts).
  * Uses the hibernation API; the game is saved to storage so an evicted room
  * picks up where it left off.
  */
@@ -264,22 +281,22 @@ export class RelayRoom extends DurableObject<Env> {
       plan: (rollId, shooter, input) => planRoll(rollId, shooter, input),
       broadcast: (msgs) => this.broadcast(msgs),
       send: (to, msgs) => this.sendTo(to, msgs),
-      save: (s) => void ctx.storage.put("table", s).catch(() => {}),
+      save: (s) => void ctx.storage.put(TABLE_STORAGE_KEY, s).catch(() => {}),
       ht: env.HT,
       wait: (p) => ctx.waitUntil(p),
       log: (m, e) => console.warn(m, e instanceof Error ? e.message : e),
     });
     ctx.blockConcurrencyWhile(async () => {
-      this.table.restore(await ctx.storage.get<Saved>("table"));
+      this.table.restore(await ctx.storage.get<Saved>(TABLE_STORAGE_KEY));
     });
   }
 
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
     const id = url.searchParams.get("id")!;
-    const role = url.searchParams.get("role") === "remote" ? "remote" : "player";
+    const role = roleInRelayAddress(url);
 
-    if (role === "remote") {
+    if (isPhoneControllerRole(role)) {
       // Not part of the room until it has sent a key a player here registered (webSocketMessage).
       this.review();
       if (this.all().filter((s) => s.att.pending).length >= MAX_WAITING) return json({ error: "busy" }, 429);
@@ -325,7 +342,7 @@ export class RelayRoom extends DurableObject<Env> {
     const sender = ws.deserializeAttachment() as Attachment;
     if (!sender) return;
     const forRoom = parsed && typeof parsed === "object" && (parsed as { to?: unknown }).to === "server" ? (parsed as { msg?: unknown }).msg : undefined;
-    if (sender.pending) return this.admitRemote(ws, forRoom);
+    if (sender.pending) return this.admitPhoneController(ws, forRoom);
     if (forRoom !== undefined) return this.fromClient(ws, sender, forRoom);
 
     const env = { ...(parsed as object), from: sender.id };
@@ -339,54 +356,57 @@ export class RelayRoom extends DurableObject<Env> {
     this.evictStale();
 
     if (to === "host") {
-      const remote = sender.role === "remote";
-      // A player pairs only the remote whose key they registered; a remote plays only for the player it was taken for.
-      if (!remote && msg.t === "pair" && (!sender.remoteHash || remoteIdOf(sender.remoteHash) !== msg.remoteId)) return;
-      if (remote) {
-        const seat = this.table.authority.players.find((p) => p.remoteId === sender.id);
-        if (seat && seat.id !== sender.owner) return;
+      const fromPhoneController = isPhoneControllerRole(sender.role);
+      // A player binds only the phone controller whose key they registered; a phone controller plays only for the player it was taken for.
+      if (!fromPhoneController && msg.t === MSG_BIND_PLAYER_CONTROLLER_SLOT) {
+        const registered = phoneControllerKeyHashOf(sender);
+        if (!registered || phoneControllerIdFromKeyHash(registered) !== phoneControllerIdInMsg(msg)) return;
       }
-      this.table.handle({ id: sender.id, role: remote ? "remote" : "player", userId: sender.userId, loginId: sender.loginId }, msg, remote);
+      if (fromPhoneController) {
+        const boundTo = this.table.authority.players.find((p) => phoneControllerIdOf(p) === sender.id);
+        if (boundTo && boundTo.id !== sender.owner) return;
+      }
+      this.table.handle({ id: sender.id, role: fromPhoneController ? PHONE_CONTROLLER_ROLE : "player", userId: sender.userId, loginId: sender.loginId }, msg, fromPhoneController);
       return;
     }
     // Players may only broadcast shakes; everything else comes from the room itself.
     if (!CLIENT_BROADCASTS.has(msg.t)) return;
-    const out = JSON.stringify({ type: "env", env: { from: sender.id, to: "all", msg, ...(sender.role === "remote" ? { remote: true } : {}) } });
+    const out = JSON.stringify({ type: "env", env: { from: sender.id, to: "all", msg, ...phoneControllerStamp(isPhoneControllerRole(sender.role)) } });
     for (const s of this.sockets()) if (s.ws !== ws) s.ws.send(out);
   }
 
   /**
-   * A remote socket's first message. It joins the room only with a key a
+   * A phone controller socket's first message. It joins the room only with a key a
    * player here registered; anything else closes it, and it has been sent nothing.
    */
-  private async admitRemote(ws: WebSocket, msg: unknown) {
-    const m = msg as { t?: unknown; key?: unknown } | undefined;
-    const key = m && m.t === "join" && typeof m.key === "string" && KEY_RE.test(m.key) ? m.key : null;
+  private async admitPhoneController(ws: WebSocket, msg: unknown) {
+    const m = msg as ServerMsgReceived | undefined;
+    const key = m && m.t === SERVER_MSG_JOIN && typeof m.key === "string" && KEY_RE.test(m.key) ? m.key : null;
     const hash = key ? await keyHash(key) : null;
     const att = ws.deserializeAttachment() as Attachment;
     if (!att?.pending) return;
-    const found = hash ? remoteOwner(this.sockets(ws), att.id, hash) : null;
+    const found = hash ? phoneControllerOwner(this.sockets(ws), att.id, hash) : null;
     if (!hash || !found || this.sockets(ws).filter((s) => s.att.id !== att.id).length >= MAX_SOCKETS_PER_ROOM) {
       ws.close(CLOSE_NOT_LINKED, "not linked");
       return;
     }
-    // The same remote reconnecting replaces its old socket.
+    // The same phone controller reconnecting replaces its old socket.
     for (const other of this.ctx.getWebSockets(att.id)) if (other !== ws) other.close(4000, "replaced");
     const joinedAt = Math.max(Date.now(), ...this.sockets(ws).map((s) => s.att.joinedAt + 1));
-    ws.serializeAttachment({ id: att.id, joinedAt, role: "remote", keyHash: hash, ...found } satisfies Attachment);
+    ws.serializeAttachment({ id: att.id, joinedAt, role: PHONE_CONTROLLER_ROLE, keyHash: hash, ...found } satisfies Attachment);
     this.presenceChanged();
   }
 
-  /** A message for the room itself (`to: "server"`), never relayed: see ServerMsg in src/net/protocol.ts. */
+  /** A message for the room itself (`to: "server"`), never relayed: see ServerMsg in src/net/wire.ts. */
   private async fromClient(ws: WebSocket, sender: Attachment, msg: unknown) {
-    if (sender.role === "remote" || !msg || typeof msg !== "object") return;
-    const m = msg as { t?: unknown; ht?: unknown; remote?: unknown; hash?: unknown };
-    if (m.t === "remote-key") {
+    if (isPhoneControllerRole(sender.role) || !msg || typeof msg !== "object") return;
+    const m = msg as ServerMsgReceived;
+    if (m.t === SERVER_MSG_PHONE_CONTROLLER_KEY) {
       this.register(ws, sender, m.hash);
       return;
     }
-    if (m.t !== "join" || sender.joined) return;
-    this.register(ws, { ...sender, joined: true }, m.remote, true);
+    if (m.t !== SERVER_MSG_JOIN || sender.joined) return;
+    this.register(ws, { ...sender, joined: true }, phoneControllerKeyHashInJoin(m), true);
     // A web player's House Tandem session: until the account service has confirmed it, this socket is a guest.
     if (!sender.web || sender.userId || typeof m.ht !== "string") return;
     const user = await verifyWebSession(this.env, m.ht);
@@ -400,18 +420,17 @@ export class RelayRoom extends DurableObject<Env> {
     this.presenceChanged();
   }
 
-  /** Keep (or clear) a player's remote key registration, then close any remote it no longer covers. */
+  /** Keep (or clear) a player's phone controller key registration, then close any phone controller it no longer covers. */
   private register(ws: WebSocket, sender: Attachment, hash: unknown, always = false) {
     const kept = registration(this.sockets(ws), sender.id, hash);
     if (kept === undefined && !always) return;
-    const { remoteHash: _old, ...rest } = sender;
-    ws.serializeAttachment({ ...rest, ...(kept ? { remoteHash: kept } : {}) } satisfies Attachment);
+    ws.serializeAttachment(withPhoneControllerKeyHash(sender, kept ?? null));
     if (this.review()) this.presenceChanged();
   }
 
-  /** Apply worker/src/remotes.ts to the sockets here. True when a remote that was in the room was closed. */
+  /** Apply worker/src/phoneControllers.ts to the sockets here. True when a phone controller that was in the room was closed. */
   private review(exclude?: WebSocket): boolean {
-    const { close, update } = reviewRemotes(this.all(exclude), Date.now());
+    const { close, update } = reviewPhoneControllers(this.all(exclude), Date.now());
     for (const u of update) u.sock.ws.serializeAttachment(u.att);
     for (const s of close) s.ws.close(s.att.pending ? CLOSE_NO_JOIN : CLOSE_NOT_LINKED, s.att.pending ? "no join" : "not linked");
     return close.some((s) => !s.att.pending);
@@ -424,7 +443,7 @@ export class RelayRoom extends DurableObject<Env> {
     } catch {
       // already closed
     }
-    // A remote that never joined was never announced.
+    // A phone controller that never joined was never announced.
     if (att?.pending) return;
     this.review(ws);
     this.presenceChanged(ws);
@@ -460,7 +479,7 @@ export class RelayRoom extends DurableObject<Env> {
   /**
    * A connection that died without a close (phone locked, network gone)
    * would otherwise count as present forever. Clients ping every 5s, so
-   * silence means it's gone. Remotes that lost their registration go too.
+   * silence means it's gone. Phone controllers that lost their registration go too.
    */
   private evictStale() {
     const now = Date.now();
@@ -476,7 +495,7 @@ export class RelayRoom extends DurableObject<Env> {
     if (evicted) this.presenceChanged();
   }
 
-  /** Every open socket, remotes that haven't joined yet included. */
+  /** Every open socket, phone controllers that haven't joined yet included. */
   private all(exclude?: WebSocket): Sock[] {
     return this.ctx
       .getWebSockets()
@@ -486,13 +505,13 @@ export class RelayRoom extends DurableObject<Env> {
       .sort((a, b) => a.att.joinedAt - b.att.joinedAt || a.att.id.localeCompare(b.att.id));
   }
 
-  /** The sockets in the room: players, and remotes the room has taken. */
+  /** The sockets in the room: players, and phone controllers the room has taken. */
   private sockets(exclude?: WebSocket): Sock[] {
     return this.all(exclude).filter((s) => !s.att.pending);
   }
 
   private conns(exclude?: WebSocket) {
-    return this.sockets(exclude).map((s) => ({ id: s.att.id, role: s.att.role === "remote" ? ("remote" as const) : ("player" as const), userId: s.att.userId, loginId: s.att.loginId }));
+    return this.sockets(exclude).map((s) => ({ id: s.att.id, role: isPhoneControllerRole(s.att.role) ? PHONE_CONTROLLER_ROLE : ("player" as const), userId: s.att.userId, loginId: s.att.loginId }));
   }
 
   /** The room's own messages (state, rolls, achievements) go to every socket in the room. */
@@ -511,11 +530,16 @@ export class RelayRoom extends DurableObject<Env> {
     }
   }
 
-  /** `server: true`: this room is the host. `ids`: players in connection order; `remotes`: shaker remotes. */
+  /** Tell everyone who is connected: players in connection order, and phone controllers (PeersMsg in src/net/wire.ts). */
   private broadcastPeers(exclude?: WebSocket) {
     const sockets = this.sockets(exclude);
-    const { players, remotes } = splitPeers(sockets);
-    const out = JSON.stringify({ type: "peers", server: true, ids: players.map((s) => s.att.id), remotes: remotes.map((s) => s.att.id) });
+    const { players, phoneControllers } = splitPeers(sockets);
+    const out = JSON.stringify(
+      peersMsg(
+        players.map((s) => s.att.id),
+        phoneControllers.map((s) => s.att.id),
+      ),
+    );
     for (const s of sockets) s.ws.send(out);
   }
 }
