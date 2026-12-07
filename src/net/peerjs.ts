@@ -18,6 +18,12 @@ const MIGRATION_DEADLINE_MS = 120_000;
 /** Shakes are cosmetic; forward at most this often per player. */
 const SHAKE_MIN_INTERVAL_MS = 40;
 const KEEPALIVE = "ping";
+/**
+ * Host: how many messages a new connection may have waiting while its key is
+ * checked. A player's page sends one or two on connecting; anything past this
+ * is dropped, so an unverified connection can't make the host hold much.
+ */
+export const MAX_HELD_BEFORE_VERIFIED = 32;
 
 class FatalError extends Error {}
 
@@ -225,15 +231,28 @@ export class PeerJsTransport implements Transport {
     const playerId = meta?.playerId;
     const fromPhoneController = isPhoneControllerRole(meta?.role);
     let verified = false;
+    // The joining side sends as soon as its connection opens, which can be before the key check
+    // below has finished. Those messages wait here, in order; null once the check is done.
+    let held: unknown[] | null = [];
     const ready = typeof playerId === "string" && playerId !== this.selfId ? verifyPlayerKey(playerId, meta?.key) : Promise.resolve(false);
     void ready.then((ok) => {
       verified = ok;
-      if (!ok) conn.close();
-      else if (conn.open) this.admit(playerId as string, conn);
+      const waiting = held ?? [];
+      held = null;
+      // A failed check: close, and what it sent meanwhile is never looked at.
+      if (!ok) return conn.close();
+      if (conn.open) this.admit(playerId as string, conn);
+      for (const data of waiting) receive(data);
     });
     conn.on("open", () => verified && this.admit(playerId as string, conn));
     conn.on("data", (data) => {
-      if (!verified) return;
+      if (held) {
+        if (held.length < MAX_HELD_BEFORE_VERIFIED) held.push(data);
+        return;
+      }
+      if (verified) receive(data);
+    });
+    const receive = (data: unknown) => {
       this.lastSeen.set(conn, Date.now());
       if (!isEnvelope(data)) return;
       const id = playerId as string;
@@ -247,9 +266,11 @@ export class PeerJsTransport implements Transport {
         this.forward(env, id);
       }
       this.events.emit("message", env);
-    });
+    };
     conn.on("close", () => {
       this.lastSeen.delete(conn);
+      // Closed before its key was checked: nothing it sent is delivered.
+      if (held) held.length = 0;
       const id = playerId as string;
       if (this.conns.get(id) !== conn) return;
       this.conns.delete(id);
