@@ -1,6 +1,10 @@
 // End-to-end smoke test: two (or more) headless Chrome players in one room.
 // Usage: node scripts/e2e.mjs [baseUrl] [relay|peerjs] [players]
 // Expects `npm run preview` (wrangler dev) to be serving baseUrl.
+//
+// "Owner" below is the player who runs the table: `room.canControl` (src/net/room.ts).
+// In a peer-to-peer room that is the host. In a relay room the relay is the host and no
+// player ever is, so the owner is the earliest-joined player (`room.ownerId`).
 import { chromium } from "playwright-core";
 import { mkdirSync } from "node:fs";
 
@@ -37,7 +41,8 @@ process.on("unhandledRejection", async (e) => {
   for (const p of players) {
     try {
       console.log(p.name, JSON.stringify(await p.page.evaluate(() => ({
-        isHost: window.dice.room.isHost, hostId: window.dice.room.hostId, self: window.dice.self.id,
+        isHost: window.dice.room.isHost, canControl: window.dice.room.canControl, serverHosted: window.dice.room.serverHosted,
+        hostId: window.dice.room.hostId, ownerId: window.dice.room.ownerId, self: window.dice.self.id,
         players: window.dice.room.players.map((x) => x.id), phase: window.dice.room.game.phase, shooter: window.dice.room.game.shooterId,
         hist: window.dice.room.game.history.length, rolling: window.dice.scene.isRolling,
         zone: document.querySelector(".zone-title")?.textContent, hint: document.getElementById("hint").textContent,
@@ -49,18 +54,35 @@ process.on("unhandledRejection", async (e) => {
   process.exit(2);
 });
 
-const snapshot = (p) => p.page.evaluate(() => ({ players: window.dice.room.players.map((x) => x.name), game: window.dice.room.game, isHost: window.dice.room.isHost }));
+const snapshot = (p) =>
+  p.page.evaluate(() => ({
+    players: window.dice.room.players.map((x) => x.name),
+    game: window.dice.room.game,
+    canControl: window.dice.room.canControl,
+    serverHosted: window.dice.room.serverHosted,
+  }));
+/** Wait until exactly one of these players runs the table, and return it with everyone's snapshot. */
+async function findOwner(among) {
+  for (let i = 0; i < 150; i++) {
+    const roles = await Promise.all(among.map(snapshot));
+    if (roles.filter((r) => r.canControl).length === 1) return { index: roles.findIndex((r) => r.canControl), roles };
+    await among[0].page.waitForTimeout(200);
+  }
+  throw new Error("no single player came to run the table");
+}
 
 // Everyone sees everyone.
 await Promise.all(players.map((p) => p.page.waitForFunction((n) => window.dice.room.players.length === n, count, { timeout: 30_000, polling: 200 })));
 console.log("joined:", (await snapshot(players[0])).players.join(", "));
-const host = players.find((p) => p.page) && (await Promise.all(players.map(snapshot))).findIndex((s) => s.isHost);
-console.log("host:", players[host].name);
+const { index: owner, roles: firstRoles } = await findOwner(players);
+const serverHosted = firstRoles[owner].serverHosted;
+if (serverHosted !== (transport === "relay")) throw new Error(`a ${transport} room should ${transport === "relay" ? "" : "not "}be hosted by the relay`);
+console.log("owner:", players[owner].name, serverHosted ? "(the relay is host)" : "(the host)");
 await players[0].page.screenshot({ path: `${outDir}/${transport}-lobby.png` });
 
-// Host starts a short match.
-await players[host].page.selectOption("#target", "5");
-await players[host].page.click("#start");
+// The owner starts a short match.
+await players[owner].page.selectOption("#target", "5");
+await players[owner].page.click("#start");
 await players[0].page.waitForTimeout(500);
 await players[0].page.screenshot({ path: `${outDir}/${transport}-start.png` });
 
@@ -97,16 +119,16 @@ await players[0].page.waitForTimeout(600);
 await players[0].page.screenshot({ path: `${outDir}/${transport}-over.png` });
 for (const [i, p] of players.entries()) await p.page.screenshot({ path: `${outDir}/${transport}-final-${i}.png` });
 
-// Host migration: the host leaves; someone else must take over and the game continues.
+// The owner leaves; someone else must come to run the table and the game continues.
+// (Peer to peer this is a host migration. In a relay room the relay stays host and the next player in join order takes over.)
 let migrated = true;
 if (count > 2) {
-  const leaving = players.splice(host, 1)[0];
+  const leaving = players.splice(owner, 1)[0];
   await leaving.page.context().close();
   const t0 = Date.now();
   await Promise.all(players.map((p) => p.page.waitForFunction((n) => window.dice.room.players.length === n, count - 1, { timeout: 40_000, polling: 250 })));
-  const roles = await Promise.all(players.map(snapshot));
-  const newHost = players[roles.findIndex((r) => r.isHost)];
-  console.log("migrated to", newHost?.name, "in", Date.now() - t0, "ms");
+  const newHost = players[(await findOwner(players)).index];
+  console.log("table now run by", newHost.name, "after", Date.now() - t0, "ms");
   // If the departed host was the winner, the table is already back in the lobby.
   if (await newHost.page.isVisible("#rematch")) await newHost.page.click("#rematch");
   await newHost.page.waitForSelector("#start:visible", { timeout: 10_000 });
@@ -119,8 +141,8 @@ if (count > 2) {
   await shooter.page.click("#quick-roll");
   await Promise.all(players.map((p) => p.page.waitForFunction((prev) => window.dice.room.game.history[0]?.rollId !== prev && !window.dice.scene.isRolling, prevRoll, { timeout: 20_000, polling: 200 })));
   const after = await Promise.all(players.map(snapshot));
-  migrated = after.every((a) => JSON.stringify(a.game.scores) === JSON.stringify(after[0].game.scores)) && after.filter((a) => a.isHost).length === 1;
-  console.log("after migration scores:", after[0].game.scores, "ok:", migrated);
+  migrated = after.every((a) => JSON.stringify(a.game.scores) === JSON.stringify(after[0].game.scores)) && after.filter((a) => a.canControl).length === 1;
+  console.log("after the owner left, scores:", after[0].game.scores, "ok:", migrated);
 }
 
 console.log("rolls:", rolls, "phase:", finals[0].game.phase, "scores:", finals[0].game.scores);

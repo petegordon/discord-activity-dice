@@ -104,16 +104,18 @@ With `npm run preview` running:
 node scripts/e2e.mjs http://127.0.0.1:8787 relay 3    # or: peerjs 3
 ```
 
-This drives several headless Chrome players through a full match, with a host disconnect partway through. It checks that every player saw identical rolls and scores, and saves screenshots to `scripts/out/`.
+This drives several headless Chrome players through a full match. Then the player who runs the table leaves, and the test checks that another player takes over and can start the next match. It checks that every player saw identical rolls and scores, and saves screenshots to `scripts/out/`.
+
+"Runs the table" means `room.canControl` (`src/net/room.ts`): the player who can start a match. In a relay room the relay is the host and no player ever is, so that player is the earliest to have joined (`room.ownerId`). In a peer-to-peer room it is the host. Both scripts wait on `canControl`, never on a player being host, so they work with either transport. The `peerjs` runs also need the internet, for the public PeerJS signaling server.
 
 ```bash
 node scripts/e2e-phone-controller.mjs http://127.0.0.1:8787 relay   # or: peerjs
 ```
 
 This tests phone as controller:
-- A phone page opened before anyone is at the table never becomes host.
+- A phone page opened before anyone is at the table never becomes host or a player: the first player to arrive runs the table.
 - A player connects a phone from the lobby, and the phone throws with synthetic shake-and-flick motion events.
-- The host leaves mid-game and the phone keeps working with the new host.
+- The player who runs the table leaves mid-game. The other player takes over, and their phone keeps working.
 - **New link** locks out the old phone.
 
 ```bash
