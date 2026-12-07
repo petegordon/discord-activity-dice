@@ -2,11 +2,16 @@
 // Usage: node scripts/e2e-phone-controller.mjs [baseUrl] [relay|peerjs]
 // Expects `npm run preview` (wrangler dev) to be serving baseUrl.
 //
-// 1. A phone controller opened before anyone is at the table must not become host.
+// 1. A phone controller opened before anyone is at the table must not become host
+//    or a player: the first player to arrive runs the table.
 // 2. Bob (desktop, no motion) connects a phone; the phone throws for him with
 //    synthetic DeviceMotion shakes and flicks, while Alice uses Quick roll.
-// 3. The host leaves; Bob takes over and his phone keeps working.
+// 3. Alice, who runs the table, leaves; Bob takes over and his phone keeps working.
 // 4. "New link" on the table makes the old phone link stop working.
+//
+// "Runs the table" is `room.canControl` (src/net/room.ts). In a peer-to-peer room
+// that is the host. In a relay room the relay is the host and no player ever is,
+// so it is the earliest-joined player (`room.ownerId`).
 //
 // The page's address (/remote?room=…&t=…#k=…) and the player field read below
 // (remoteOnline) are wire names that stay: see src/net/wire.ts.
@@ -42,7 +47,7 @@ async function table(name) {
   watch(page, name);
   await page.goto(`${base}/?room=${room}&t=${transport}&nomotion&debug`);
   await page.waitForFunction(() => window.dice?.room?.players?.length > 0, null, { timeout: 30_000, ...poll }).catch(async (e) => {
-    console.log(name, "never joined; status:", await page.textContent("#status"), "isHost:", await page.evaluate(() => window.dice?.room?.isHost));
+    console.log(name, "never joined; status:", await page.textContent("#status"), "canControl:", await page.evaluate(() => window.dice?.room?.canControl));
     throw e;
   });
   return page;
@@ -114,9 +119,13 @@ try {
   const early = await phone(`${base}/remote?room=${room}&t=${transport}&debug#k=${randomBytes(16).toString("hex")}`, "early-phone");
   await early.waitForTimeout(1500);
   const alice = await table("Alice");
-  await alice.waitForFunction(() => window.dice.room.isHost, null, { timeout: 30_000, ...poll });
+  await alice.waitForFunction(() => window.dice.room.canControl && window.dice.room.ownerId === window.dice.self.id, null, { timeout: 30_000, ...poll });
+  const first = await alice.evaluate(() => ({ serverHosted: window.dice.room.serverHosted, isHost: window.dice.room.isHost, players: window.dice.room.players.length }));
+  if (first.serverHosted !== (transport === "relay")) fail(`a ${transport} room should ${transport === "relay" ? "" : "not "}be hosted by the relay`);
+  if (first.isHost === first.serverHosted) fail("exactly one of the relay and the first player should be host");
+  if (first.players !== 1) fail(`the early phone controller counts as a player (${first.players} players)`);
   await early.waitForSelector("#pc-message:not([hidden])", { timeout: 15_000 });
-  console.log("unbound phone controller first: table is host, phone says:", await early.textContent("#pc-msg-title"));
+  console.log(`unbound phone controller first: Alice runs the table (${first.serverHosted ? "the relay is host" : "she is host"}), phone says:`, await early.textContent("#pc-msg-title"));
   await early.context().close();
 
   // ---- 2. Bob (not the host) connects a phone from the lobby and plays with it ----
@@ -216,11 +225,11 @@ try {
   const [ga, gb] = await Promise.all([game(alice), game(bob)]);
   if (JSON.stringify(ga.scores) !== JSON.stringify(gb.scores)) fail("tables disagree on scores");
 
-  // ---- 3. The host leaves; Bob takes over and his phone keeps working ----
+  // ---- 3. Alice, who runs the table, leaves; Bob takes over and his phone keeps working ----
   await alice.context().close();
-  await bob.waitForFunction(() => window.dice.room.isHost && window.dice.room.players.length === 1, null, { timeout: 60_000, ...poll });
+  await bob.waitForFunction(() => window.dice.room.canControl && window.dice.room.players.length === 1, null, { timeout: 60_000, ...poll });
   await phoneControllerAvailable(bob, true);
-  console.log("host left: Bob is host, phone controller still bound");
+  console.log("Alice left: Bob runs the table, phone controller still bound");
   await play([{ id: bobId, page: bob }], 3);
 
   // ---- 4. New link revokes the old one ----
