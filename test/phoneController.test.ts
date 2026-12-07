@@ -4,19 +4,18 @@ import type { Envelope, Msg, Target } from "../src/net/protocol";
 import { RelayTransport } from "../src/net/relay";
 import { Room } from "../src/net/room";
 import { Emitter, type Transport, type TransportEvents } from "../src/net/transport";
+import { movedPhoneControllerPage, readSavedPlayers } from "../worker/src/wire";
 import {
   bindPlayerControllerSlotMsg,
+  FORMER_PHONE_CONTROLLER_PATH,
   PHONE_CONTROLLER_PATH,
+  phoneControllerKeyStorageKey,
+  readRole,
   PHONE_CONTROLLER_ROLE,
   peersMsg,
-  phoneControllerAvailableOf,
   phoneControllerHelloMsg,
-  phoneControllerIdOf,
-  playerControllerSlotFields,
   RELAY_ROLE_PARAM,
-  stampSender,
   unbindPlayerControllerSlotMsg,
-  type PlayerControllerSlotFields,
   type Role,
 } from "../src/net/wire";
 import { motionVerdict, type MotionEnv } from "../src/platform/capabilities";
@@ -26,7 +25,7 @@ import { DISCORD_ROOM_RE, discordRoom, roomTicket, verifyRoomTicket } from "../w
 const R1 = "0123456789abcdef";
 const R2 = "fedcba9876543210";
 /** The phone controller a player's slot holds, if any. */
-const phoneOf = (player: PlayerControllerSlotFields | undefined) => player && phoneControllerIdOf(player);
+const phoneOf = (player: { phoneControllerId?: string } | undefined) => player?.phoneControllerId;
 const throwMsg: Msg = { t: "throw", input: { dir: [0, 1], speed: 0.5, spin: 0.5, source: "motion" } };
 
 function setupHost() {
@@ -44,7 +43,7 @@ describe("HostAuthority and PlayerControllerSlots", () => {
     const { host } = setupHost();
     const [state] = host.handle("a", bindPlayerControllerSlotMsg(R1));
     expect(state.t).toBe("state");
-    expect(host.players[0]).toMatchObject({ ...playerControllerSlotFields(R1, false) });
+    expect(host.players[0]).toMatchObject({ phoneControllerId: R1, phoneControllerAvailable: false });
   });
 
   it("rejects malformed phone controller ids, player ids, and binding by non-players", () => {
@@ -93,7 +92,7 @@ describe("HostAuthority and PlayerControllerSlots", () => {
     host.handle("a", bindPlayerControllerSlotMsg(R1));
     expect(host.phoneControllersAvailable(new Set(["a", "b", R1]))[0]?.t).toBe("state");
     expect(host.phoneControllersAvailable(new Set(["a", "b", R1]))).toEqual([]); // no change, no broadcast
-    expect(phoneControllerAvailableOf(host.players[0])).toBe(true);
+    expect(host.players[0].phoneControllerAvailable).toBe(true);
 
     const next = new HostAuthority({ selfId: "b", plan: (() => {}) as never });
     next.restore(host.players, host.game);
@@ -122,7 +121,7 @@ class FakeTransport implements Transport {
 }
 
 const plan: PlanFn = (rollId, shooter) => ({ rollId, shooter, faces: [1, 2], bodies: [] as never, frameCount: 60 });
-const env = (from: string, msg: Msg, to: Target = "host", fromPhoneController?: boolean): Envelope => stampSender({ from, to, msg }, fromPhoneController);
+const env = (from: string, msg: Msg, to: Target = "host", fromPhoneController?: boolean): Envelope => ({ from, to, msg, phoneController: fromPhoneController });
 
 describe("Room with a phone controller", () => {
   it("as host: binds, accepts the shooter's phone controller's shakes and throws, and marks it Available", () => {
@@ -132,7 +131,7 @@ describe("Room with a phone controller", () => {
     t.events.emit("message", env("a", { t: "hello", player: { name: "A" } }));
     room.bindPlayerControllerSlot(R1);
     t.events.emit("peers", ["h", "a", R1]);
-    expect(room.players[0]).toMatchObject({ id: "h", ...playerControllerSlotFields(R1, true) });
+    expect(room.players[0]).toMatchObject({ id: "h", phoneControllerId: R1, phoneControllerAvailable: true });
 
     room.start(10); // h shoots first
     const shakes: string[] = [];
@@ -292,5 +291,66 @@ describe("phone controller links", () => {
     expect(parsePhoneControllerLink(link)).toEqual({ room: "d0123456789abcdef0123456789abc", transport: "relay", key });
     expect(parsePhoneControllerLink(`https://x${PHONE_CONTROLLER_PATH}?room=AB&t=peerjs#k=bad`)).toEqual({ room: "AB", transport: "peerjs", key: null });
     expect(parsePhoneControllerLink(`https://x${PHONE_CONTROLLER_PATH}`)).toBeNull();
+  });
+});
+
+describe("wire names", () => {
+  it("says phone controller on the wire", () => {
+    expect(PHONE_CONTROLLER_ROLE).toBe("phone-controller");
+    expect(PHONE_CONTROLLER_PATH).toBe("/phone");
+  });
+
+  it("keeps the phone's sessionStorage key, which outlives a deploy", () => {
+    expect(phoneControllerKeyStorageKey("ROOM")).toBe("dice.remote.ROOM");
+  });
+
+  it("reads a missing role as a player and refuses one it doesn't know", () => {
+    expect(readRole(null)).toBe("player");
+    expect(readRole(undefined)).toBe("player");
+    expect(readRole("player")).toBe("player");
+    expect(readRole("phone-controller")).toBe("phone-controller");
+    expect(readRole("remote")).toBeNull(); // what a phone page loaded before the rename still says
+    expect(readRole("")).toBeNull();
+  });
+});
+
+describe("the phone controller page's old address", () => {
+  const moved = (href: string) => movedPhoneControllerPage(new URL(href));
+
+  it("is redirected to the new one with its query string", () => {
+    expect(FORMER_PHONE_CONTROLLER_PATH).toBe("/remote");
+    expect(moved("https://dice.housetandem.com/remote?room=AB12&t=relay")).toBe("https://dice.housetandem.com/phone?room=AB12&t=relay");
+    expect(moved("https://dice.housetandem.com/remote?room=AB12&t=peerjs&debug")).toBe("https://dice.housetandem.com/phone?room=AB12&t=peerjs&debug");
+    expect(moved("https://dice.housetandem.com/remote")).toBe("https://dice.housetandem.com/phone");
+    expect(moved("https://dice.housetandem.com/remote/?room=AB12")).toBe("https://dice.housetandem.com/phone?room=AB12");
+    expect(moved("https://dice.housetandem.com/remote.html?room=AB12")).toBe("https://dice.housetandem.com/phone?room=AB12");
+  });
+
+  it("is the only address redirected", () => {
+    for (const path of ["/", "/phone", "/remotes", "/remote/x", "/api/remote", "/screenshots/"]) expect(moved("https://dice.housetandem.com" + path)).toBeNull();
+  });
+});
+
+describe("a table saved before the wire names changed", () => {
+  it("has its players' slots read into today's names, once, and nothing else touched", () => {
+    const stored = [
+      { id: "a", name: "A", color: "#fff", joinedAt: 1, remoteId: "0123456789abcdef", remoteOnline: true },
+      { id: "b", name: "B", color: "#000", joinedAt: 2, remoteId: "fedcba9876543210" }, // bound, phone away
+      { id: "c", name: "C", color: "#111", joinedAt: 3 },
+    ];
+    expect(readSavedPlayers(stored)).toEqual([
+      { id: "a", name: "A", color: "#fff", joinedAt: 1, phoneControllerId: "0123456789abcdef", phoneControllerAvailable: true },
+      { id: "b", name: "B", color: "#000", joinedAt: 2, phoneControllerId: "fedcba9876543210", phoneControllerAvailable: false },
+      { id: "c", name: "C", color: "#111", joinedAt: 3 },
+    ]);
+    expect(JSON.stringify(readSavedPlayers(stored))).not.toContain("remote");
+  });
+
+  it("leaves a table saved with today's names as it is, and takes a missing list as empty", () => {
+    const today = [{ id: "a", name: "A", color: "#fff", joinedAt: 1, phoneControllerId: "0123456789abcdef", phoneControllerAvailable: true }];
+    expect(readSavedPlayers(today)).toEqual(today);
+    // Today's names win if both are somehow present; the old ones are still dropped.
+    expect(readSavedPlayers([{ ...today[0], remoteId: "fedcba9876543210", remoteOnline: false }])).toEqual(today);
+    expect(readSavedPlayers(undefined)).toEqual([]);
   });
 });

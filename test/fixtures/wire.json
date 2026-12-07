@@ -1,7 +1,7 @@
 {
   "link": {
-    "link": "https://dice.housetandem.com/remote?room=WIRE&t=relay#k=a0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
-    "peerLink": "https://dice.housetandem.com/remote?room=WIRE&t=peerjs#k=a0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+    "link": "https://dice.housetandem.com/phone?room=WIRE&t=relay#k=a0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+    "peerLink": "https://dice.housetandem.com/phone?room=WIRE&t=peerjs#k=a0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
     "parsed": {
       "room": "WIRE",
       "transport": "relay",
@@ -25,7 +25,7 @@
     ],
     [
       "relay to alice",
-      "{\"type\":\"peers\",\"server\":true,\"ids\":[\"d65df89f702eec58\"],\"remotes\":[]}"
+      "{\"type\":\"peers\",\"server\":true,\"ids\":[\"d65df89f702eec58\"],\"phoneControllers\":[]}"
     ],
     [
       "alice to relay",
@@ -42,7 +42,7 @@
     ],
     [
       "relay to alice",
-      "{\"type\":\"peers\",\"server\":true,\"ids\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"remotes\":[]}"
+      "{\"type\":\"peers\",\"server\":true,\"ids\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"phoneControllers\":[]}"
     ],
     [
       "bob to relay",
@@ -50,7 +50,7 @@
     ],
     [
       "relay to bob",
-      "{\"type\":\"peers\",\"server\":true,\"ids\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"remotes\":[]}"
+      "{\"type\":\"peers\",\"server\":true,\"ids\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"phoneControllers\":[]}"
     ],
     [
       "bob to relay",
@@ -66,24 +66,24 @@
     ],
     [
       "alice to relay",
-      "{\"to\":\"server\",\"msg\":{\"t\":\"remote-key\",\"hash\":\"5764778e9bd3dce8fb783b056f9569a45bba211b6016e59e1fd46dd10207395f\"}}"
+      "{\"to\":\"server\",\"msg\":{\"t\":\"phone-controller-key\",\"hash\":\"5764778e9bd3dce8fb783b056f9569a45bba211b6016e59e1fd46dd10207395f\"}}"
     ],
     [
       "alice to relay",
-      "{\"to\":\"host\",\"msg\":{\"t\":\"pair\",\"remoteId\":\"5764778e9bd3dce8\"}}"
+      "{\"to\":\"host\",\"msg\":{\"t\":\"bind-phone-controller\",\"phoneControllerId\":\"5764778e9bd3dce8\"}}"
     ],
     [
       "relay to alice",
-      "{\"type\":\"env\",\"env\":{\"from\":\"server\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"remoteId\":\"5764778e9bd3dce8\",\"remoteOnline\":false},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"lobby\",\"shooterId\":null,\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":null,\"history\":[],\"firstShooterIndex\":0},\"hostId\":\"server\"}}}"
+      "{\"type\":\"env\",\"env\":{\"from\":\"server\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"phoneControllerId\":\"5764778e9bd3dce8\",\"phoneControllerAvailable\":false},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"lobby\",\"shooterId\":null,\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":null,\"history\":[],\"firstShooterIndex\":0},\"hostId\":\"server\"}}}"
     ],
     [
       "relay to bob",
-      "{\"type\":\"env\",\"env\":{\"from\":\"server\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"remoteId\":\"5764778e9bd3dce8\",\"remoteOnline\":false},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"lobby\",\"shooterId\":null,\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":null,\"history\":[],\"firstShooterIndex\":0},\"hostId\":\"server\"}}}"
+      "{\"type\":\"env\",\"env\":{\"from\":\"server\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"phoneControllerId\":\"5764778e9bd3dce8\",\"phoneControllerAvailable\":false},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"lobby\",\"shooterId\":null,\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":null,\"history\":[],\"firstShooterIndex\":0},\"hostId\":\"server\"}}}"
     ],
     [
       "dial",
       "phone",
-      "wss://dice.housetandem.com/api/relay/WIRE?id=5764778e9bd3dce8&role=remote"
+      "wss://dice.housetandem.com/api/relay/WIRE?id=5764778e9bd3dce8&role=phone-controller"
     ],
     [
       "phone to relay",
@@ -91,35 +91,35 @@
     ],
     [
       "relay to phone",
-      "{\"type\":\"peers\",\"server\":true,\"ids\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"remotes\":[\"5764778e9bd3dce8\"]}"
+      "{\"type\":\"peers\",\"server\":true,\"ids\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"phoneControllers\":[\"5764778e9bd3dce8\"]}"
     ],
     [
       "relay to phone",
-      "{\"type\":\"env\",\"env\":{\"from\":\"server\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"remoteId\":\"5764778e9bd3dce8\",\"remoteOnline\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"lobby\",\"shooterId\":null,\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":null,\"history\":[],\"firstShooterIndex\":0},\"hostId\":\"server\"}}}"
+      "{\"type\":\"env\",\"env\":{\"from\":\"server\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"phoneControllerId\":\"5764778e9bd3dce8\",\"phoneControllerAvailable\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"lobby\",\"shooterId\":null,\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":null,\"history\":[],\"firstShooterIndex\":0},\"hostId\":\"server\"}}}"
     ],
     [
       "relay to alice",
-      "{\"type\":\"peers\",\"server\":true,\"ids\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"remotes\":[\"5764778e9bd3dce8\"]}"
+      "{\"type\":\"peers\",\"server\":true,\"ids\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"phoneControllers\":[\"5764778e9bd3dce8\"]}"
     ],
     [
       "relay to alice",
-      "{\"type\":\"env\",\"env\":{\"from\":\"server\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"remoteId\":\"5764778e9bd3dce8\",\"remoteOnline\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"lobby\",\"shooterId\":null,\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":null,\"history\":[],\"firstShooterIndex\":0},\"hostId\":\"server\"}}}"
+      "{\"type\":\"env\",\"env\":{\"from\":\"server\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"phoneControllerId\":\"5764778e9bd3dce8\",\"phoneControllerAvailable\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"lobby\",\"shooterId\":null,\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":null,\"history\":[],\"firstShooterIndex\":0},\"hostId\":\"server\"}}}"
     ],
     [
       "relay to bob",
-      "{\"type\":\"peers\",\"server\":true,\"ids\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"remotes\":[\"5764778e9bd3dce8\"]}"
+      "{\"type\":\"peers\",\"server\":true,\"ids\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"phoneControllers\":[\"5764778e9bd3dce8\"]}"
     ],
     [
       "relay to bob",
-      "{\"type\":\"env\",\"env\":{\"from\":\"server\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"remoteId\":\"5764778e9bd3dce8\",\"remoteOnline\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"lobby\",\"shooterId\":null,\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":null,\"history\":[],\"firstShooterIndex\":0},\"hostId\":\"server\"}}}"
+      "{\"type\":\"env\",\"env\":{\"from\":\"server\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"phoneControllerId\":\"5764778e9bd3dce8\",\"phoneControllerAvailable\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"lobby\",\"shooterId\":null,\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":null,\"history\":[],\"firstShooterIndex\":0},\"hostId\":\"server\"}}}"
     ],
     [
       "phone to relay",
-      "{\"to\":\"host\",\"msg\":{\"t\":\"remote-hello\"}}"
+      "{\"to\":\"host\",\"msg\":{\"t\":\"phone-controller-hello\"}}"
     ],
     [
       "relay to phone",
-      "{\"type\":\"env\",\"env\":{\"from\":\"server\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"remoteId\":\"5764778e9bd3dce8\",\"remoteOnline\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"lobby\",\"shooterId\":null,\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":null,\"history\":[],\"firstShooterIndex\":0},\"hostId\":\"server\"}}}"
+      "{\"type\":\"env\",\"env\":{\"from\":\"server\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"phoneControllerId\":\"5764778e9bd3dce8\",\"phoneControllerAvailable\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"lobby\",\"shooterId\":null,\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":null,\"history\":[],\"firstShooterIndex\":0},\"hostId\":\"server\"}}}"
     ],
     [
       "alice to relay",
@@ -127,15 +127,15 @@
     ],
     [
       "relay to alice",
-      "{\"type\":\"env\",\"env\":{\"from\":\"server\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"remoteId\":\"5764778e9bd3dce8\",\"remoteOnline\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"awaitingThrow\",\"shooterId\":\"d65df89f702eec58\",\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":null,\"history\":[],\"firstShooterIndex\":0},\"hostId\":\"server\"}}}"
+      "{\"type\":\"env\",\"env\":{\"from\":\"server\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"phoneControllerId\":\"5764778e9bd3dce8\",\"phoneControllerAvailable\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"awaitingThrow\",\"shooterId\":\"d65df89f702eec58\",\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":null,\"history\":[],\"firstShooterIndex\":0},\"hostId\":\"server\"}}}"
     ],
     [
       "relay to bob",
-      "{\"type\":\"env\",\"env\":{\"from\":\"server\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"remoteId\":\"5764778e9bd3dce8\",\"remoteOnline\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"awaitingThrow\",\"shooterId\":\"d65df89f702eec58\",\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":null,\"history\":[],\"firstShooterIndex\":0},\"hostId\":\"server\"}}}"
+      "{\"type\":\"env\",\"env\":{\"from\":\"server\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"phoneControllerId\":\"5764778e9bd3dce8\",\"phoneControllerAvailable\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"awaitingThrow\",\"shooterId\":\"d65df89f702eec58\",\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":null,\"history\":[],\"firstShooterIndex\":0},\"hostId\":\"server\"}}}"
     ],
     [
       "relay to phone",
-      "{\"type\":\"env\",\"env\":{\"from\":\"server\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"remoteId\":\"5764778e9bd3dce8\",\"remoteOnline\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"awaitingThrow\",\"shooterId\":\"d65df89f702eec58\",\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":null,\"history\":[],\"firstShooterIndex\":0},\"hostId\":\"server\"}}}"
+      "{\"type\":\"env\",\"env\":{\"from\":\"server\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"phoneControllerId\":\"5764778e9bd3dce8\",\"phoneControllerAvailable\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"awaitingThrow\",\"shooterId\":\"d65df89f702eec58\",\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":null,\"history\":[],\"firstShooterIndex\":0},\"hostId\":\"server\"}}}"
     ],
     [
       "phone to relay",
@@ -151,7 +151,7 @@
     ],
     [
       "relay to alice",
-      "{\"type\":\"env\",\"env\":{\"from\":\"5764778e9bd3dce8\",\"to\":\"all\",\"msg\":{\"t\":\"shake\",\"intensity\":0.5},\"remote\":true}}"
+      "{\"type\":\"env\",\"env\":{\"from\":\"5764778e9bd3dce8\",\"to\":\"all\",\"msg\":{\"t\":\"shake\",\"intensity\":0.5},\"phoneController\":true}}"
     ],
     [
       "relay to alice",
@@ -159,7 +159,7 @@
     ],
     [
       "relay to bob",
-      "{\"type\":\"env\",\"env\":{\"from\":\"5764778e9bd3dce8\",\"to\":\"all\",\"msg\":{\"t\":\"shake\",\"intensity\":0.5},\"remote\":true}}"
+      "{\"type\":\"env\",\"env\":{\"from\":\"5764778e9bd3dce8\",\"to\":\"all\",\"msg\":{\"t\":\"shake\",\"intensity\":0.5},\"phoneController\":true}}"
     ],
     [
       "relay to bob",
@@ -171,11 +171,11 @@
     ],
     [
       "relay to bob",
-      "{\"type\":\"peers\",\"server\":true,\"ids\":[\"3d3052fe831a42c6\"],\"remotes\":[\"5764778e9bd3dce8\"]}"
+      "{\"type\":\"peers\",\"server\":true,\"ids\":[\"3d3052fe831a42c6\"],\"phoneControllers\":[\"5764778e9bd3dce8\"]}"
     ],
     [
       "relay to phone",
-      "{\"type\":\"peers\",\"server\":true,\"ids\":[\"3d3052fe831a42c6\"],\"remotes\":[\"5764778e9bd3dce8\"]}"
+      "{\"type\":\"peers\",\"server\":true,\"ids\":[\"3d3052fe831a42c6\"],\"phoneControllers\":[\"5764778e9bd3dce8\"]}"
     ],
     [
       "dial",
@@ -184,19 +184,19 @@
     ],
     [
       "relay to bob",
-      "{\"type\":\"peers\",\"server\":true,\"ids\":[\"3d3052fe831a42c6\",\"d65df89f702eec58\"],\"remotes\":[\"5764778e9bd3dce8\"]}"
+      "{\"type\":\"peers\",\"server\":true,\"ids\":[\"3d3052fe831a42c6\",\"d65df89f702eec58\"],\"phoneControllers\":[\"5764778e9bd3dce8\"]}"
     ],
     [
       "relay to phone",
-      "{\"type\":\"peers\",\"server\":true,\"ids\":[\"3d3052fe831a42c6\",\"d65df89f702eec58\"],\"remotes\":[\"5764778e9bd3dce8\"]}"
+      "{\"type\":\"peers\",\"server\":true,\"ids\":[\"3d3052fe831a42c6\",\"d65df89f702eec58\"],\"phoneControllers\":[\"5764778e9bd3dce8\"]}"
     ],
     [
       "alice to relay",
-      "{\"to\":\"server\",\"msg\":{\"t\":\"join\",\"remote\":\"5764778e9bd3dce8fb783b056f9569a45bba211b6016e59e1fd46dd10207395f\"}}"
+      "{\"to\":\"server\",\"msg\":{\"t\":\"join\",\"phoneController\":\"5764778e9bd3dce8fb783b056f9569a45bba211b6016e59e1fd46dd10207395f\"}}"
     ],
     [
       "relay to alice",
-      "{\"type\":\"peers\",\"server\":true,\"ids\":[\"3d3052fe831a42c6\",\"d65df89f702eec58\"],\"remotes\":[\"5764778e9bd3dce8\"]}"
+      "{\"type\":\"peers\",\"server\":true,\"ids\":[\"3d3052fe831a42c6\",\"d65df89f702eec58\"],\"phoneControllers\":[\"5764778e9bd3dce8\"]}"
     ],
     [
       "alice to relay",
@@ -204,31 +204,31 @@
     ],
     [
       "relay to alice",
-      "{\"type\":\"env\",\"env\":{\"from\":\"server\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"remoteId\":\"5764778e9bd3dce8\",\"remoteOnline\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"awaitingThrow\",\"shooterId\":\"3d3052fe831a42c6\",\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[2,6],\"total\":8,\"hit\":null,\"points\":0},\"history\":[{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[2,6],\"total\":8,\"hit\":null,\"points\":0}],\"firstShooterIndex\":0},\"hostId\":\"server\"}}}"
+      "{\"type\":\"env\",\"env\":{\"from\":\"server\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"phoneControllerId\":\"5764778e9bd3dce8\",\"phoneControllerAvailable\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"awaitingThrow\",\"shooterId\":\"3d3052fe831a42c6\",\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[2,6],\"total\":8,\"hit\":null,\"points\":0},\"history\":[{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[2,6],\"total\":8,\"hit\":null,\"points\":0}],\"firstShooterIndex\":0},\"hostId\":\"server\"}}}"
     ],
     [
       "relay to bob",
-      "{\"type\":\"env\",\"env\":{\"from\":\"server\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"remoteId\":\"5764778e9bd3dce8\",\"remoteOnline\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"awaitingThrow\",\"shooterId\":\"3d3052fe831a42c6\",\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[2,6],\"total\":8,\"hit\":null,\"points\":0},\"history\":[{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[2,6],\"total\":8,\"hit\":null,\"points\":0}],\"firstShooterIndex\":0},\"hostId\":\"server\"}}}"
+      "{\"type\":\"env\",\"env\":{\"from\":\"server\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"phoneControllerId\":\"5764778e9bd3dce8\",\"phoneControllerAvailable\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"awaitingThrow\",\"shooterId\":\"3d3052fe831a42c6\",\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[2,6],\"total\":8,\"hit\":null,\"points\":0},\"history\":[{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[2,6],\"total\":8,\"hit\":null,\"points\":0}],\"firstShooterIndex\":0},\"hostId\":\"server\"}}}"
     ],
     [
       "relay to phone",
-      "{\"type\":\"env\",\"env\":{\"from\":\"server\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"remoteId\":\"5764778e9bd3dce8\",\"remoteOnline\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"awaitingThrow\",\"shooterId\":\"3d3052fe831a42c6\",\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[2,6],\"total\":8,\"hit\":null,\"points\":0},\"history\":[{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[2,6],\"total\":8,\"hit\":null,\"points\":0}],\"firstShooterIndex\":0},\"hostId\":\"server\"}}}"
+      "{\"type\":\"env\",\"env\":{\"from\":\"server\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"phoneControllerId\":\"5764778e9bd3dce8\",\"phoneControllerAvailable\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"awaitingThrow\",\"shooterId\":\"3d3052fe831a42c6\",\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[2,6],\"total\":8,\"hit\":null,\"points\":0},\"history\":[{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[2,6],\"total\":8,\"hit\":null,\"points\":0}],\"firstShooterIndex\":0},\"hostId\":\"server\"}}}"
     ],
     [
       "alice to relay",
-      "{\"to\":\"server\",\"msg\":{\"t\":\"remote-key\"}}"
+      "{\"to\":\"server\",\"msg\":{\"t\":\"phone-controller-key\"}}"
     ],
     [
       "alice to relay",
-      "{\"to\":\"host\",\"msg\":{\"t\":\"unpair\"}}"
+      "{\"to\":\"host\",\"msg\":{\"t\":\"unbind-phone-controller\"}}"
     ],
     [
       "relay to alice",
-      "{\"type\":\"peers\",\"server\":true,\"ids\":[\"3d3052fe831a42c6\",\"d65df89f702eec58\"],\"remotes\":[]}"
+      "{\"type\":\"peers\",\"server\":true,\"ids\":[\"3d3052fe831a42c6\",\"d65df89f702eec58\"],\"phoneControllers\":[]}"
     ],
     [
       "relay to alice",
-      "{\"type\":\"env\",\"env\":{\"from\":\"server\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"remoteId\":\"5764778e9bd3dce8\",\"remoteOnline\":false},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"awaitingThrow\",\"shooterId\":\"3d3052fe831a42c6\",\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[2,6],\"total\":8,\"hit\":null,\"points\":0},\"history\":[{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[2,6],\"total\":8,\"hit\":null,\"points\":0}],\"firstShooterIndex\":0},\"hostId\":\"server\"}}}"
+      "{\"type\":\"env\",\"env\":{\"from\":\"server\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"phoneControllerId\":\"5764778e9bd3dce8\",\"phoneControllerAvailable\":false},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"awaitingThrow\",\"shooterId\":\"3d3052fe831a42c6\",\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[2,6],\"total\":8,\"hit\":null,\"points\":0},\"history\":[{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[2,6],\"total\":8,\"hit\":null,\"points\":0}],\"firstShooterIndex\":0},\"hostId\":\"server\"}}}"
     ],
     [
       "relay to alice",
@@ -236,11 +236,11 @@
     ],
     [
       "relay to bob",
-      "{\"type\":\"peers\",\"server\":true,\"ids\":[\"3d3052fe831a42c6\",\"d65df89f702eec58\"],\"remotes\":[]}"
+      "{\"type\":\"peers\",\"server\":true,\"ids\":[\"3d3052fe831a42c6\",\"d65df89f702eec58\"],\"phoneControllers\":[]}"
     ],
     [
       "relay to bob",
-      "{\"type\":\"env\",\"env\":{\"from\":\"server\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"remoteId\":\"5764778e9bd3dce8\",\"remoteOnline\":false},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"awaitingThrow\",\"shooterId\":\"3d3052fe831a42c6\",\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[2,6],\"total\":8,\"hit\":null,\"points\":0},\"history\":[{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[2,6],\"total\":8,\"hit\":null,\"points\":0}],\"firstShooterIndex\":0},\"hostId\":\"server\"}}}"
+      "{\"type\":\"env\",\"env\":{\"from\":\"server\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"phoneControllerId\":\"5764778e9bd3dce8\",\"phoneControllerAvailable\":false},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"awaitingThrow\",\"shooterId\":\"3d3052fe831a42c6\",\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[2,6],\"total\":8,\"hit\":null,\"points\":0},\"history\":[{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[2,6],\"total\":8,\"hit\":null,\"points\":0}],\"firstShooterIndex\":0},\"hostId\":\"server\"}}}"
     ],
     [
       "relay to bob",
@@ -287,7 +287,7 @@
     [
       "peerjs send",
       "host to bob",
-      "{\"from\":\"d65df89f702eec58\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"remoteId\":\"5764778e9bd3dce8\",\"remoteOnline\":false},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"lobby\",\"shooterId\":null,\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":null,\"history\":[],\"firstShooterIndex\":0},\"hostId\":\"d65df89f702eec58\"}}"
+      "{\"from\":\"d65df89f702eec58\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"phoneControllerId\":\"5764778e9bd3dce8\",\"phoneControllerAvailable\":false},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"lobby\",\"shooterId\":null,\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":null,\"history\":[],\"firstShooterIndex\":0},\"hostId\":\"d65df89f702eec58\"}}"
     ],
     [
       "peerjs peer",
@@ -298,42 +298,42 @@
       "peerjs connect",
       "phone to host",
       "dice-WIRE-host",
-      "{\"reliable\":true,\"serialization\":\"json\",\"metadata\":{\"playerId\":\"5764778e9bd3dce8\",\"key\":\"a0a1a2a3a4a5a6a7a8a9aaabacadaeaf\",\"role\":\"remote\"}}"
+      "{\"reliable\":true,\"serialization\":\"json\",\"metadata\":{\"playerId\":\"5764778e9bd3dce8\",\"key\":\"a0a1a2a3a4a5a6a7a8a9aaabacadaeaf\",\"role\":\"phone-controller\"}}"
     ],
     [
       "peerjs send",
       "host to bob",
-      "{\"from\":\"d65df89f702eec58\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"remoteId\":\"5764778e9bd3dce8\",\"remoteOnline\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"lobby\",\"shooterId\":null,\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":null,\"history\":[],\"firstShooterIndex\":0},\"hostId\":\"d65df89f702eec58\"}}"
+      "{\"from\":\"d65df89f702eec58\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"phoneControllerId\":\"5764778e9bd3dce8\",\"phoneControllerAvailable\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"lobby\",\"shooterId\":null,\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":null,\"history\":[],\"firstShooterIndex\":0},\"hostId\":\"d65df89f702eec58\"}}"
     ],
     [
       "peerjs send",
       "host to phone",
-      "{\"from\":\"d65df89f702eec58\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"remoteId\":\"5764778e9bd3dce8\",\"remoteOnline\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"lobby\",\"shooterId\":null,\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":null,\"history\":[],\"firstShooterIndex\":0},\"hostId\":\"d65df89f702eec58\"}}"
+      "{\"from\":\"d65df89f702eec58\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"phoneControllerId\":\"5764778e9bd3dce8\",\"phoneControllerAvailable\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"lobby\",\"shooterId\":null,\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":null,\"history\":[],\"firstShooterIndex\":0},\"hostId\":\"d65df89f702eec58\"}}"
     ],
     [
       "peerjs send",
       "phone to host",
-      "{\"from\":\"5764778e9bd3dce8\",\"to\":\"host\",\"msg\":{\"t\":\"remote-hello\"}}"
+      "{\"from\":\"5764778e9bd3dce8\",\"to\":\"host\",\"msg\":{\"t\":\"phone-controller-hello\"}}"
     ],
     [
       "peerjs send",
       "host to bob",
-      "{\"from\":\"d65df89f702eec58\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"remoteId\":\"5764778e9bd3dce8\",\"remoteOnline\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"lobby\",\"shooterId\":null,\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":null,\"history\":[],\"firstShooterIndex\":0},\"hostId\":\"d65df89f702eec58\"}}"
+      "{\"from\":\"d65df89f702eec58\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"phoneControllerId\":\"5764778e9bd3dce8\",\"phoneControllerAvailable\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"lobby\",\"shooterId\":null,\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":null,\"history\":[],\"firstShooterIndex\":0},\"hostId\":\"d65df89f702eec58\"}}"
     ],
     [
       "peerjs send",
       "host to phone",
-      "{\"from\":\"d65df89f702eec58\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"remoteId\":\"5764778e9bd3dce8\",\"remoteOnline\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"lobby\",\"shooterId\":null,\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":null,\"history\":[],\"firstShooterIndex\":0},\"hostId\":\"d65df89f702eec58\"}}"
+      "{\"from\":\"d65df89f702eec58\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"phoneControllerId\":\"5764778e9bd3dce8\",\"phoneControllerAvailable\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"lobby\",\"shooterId\":null,\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":null,\"history\":[],\"firstShooterIndex\":0},\"hostId\":\"d65df89f702eec58\"}}"
     ],
     [
       "peerjs send",
       "host to bob",
-      "{\"from\":\"d65df89f702eec58\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"remoteId\":\"5764778e9bd3dce8\",\"remoteOnline\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"awaitingThrow\",\"shooterId\":\"d65df89f702eec58\",\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":null,\"history\":[],\"firstShooterIndex\":0},\"hostId\":\"d65df89f702eec58\"}}"
+      "{\"from\":\"d65df89f702eec58\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"phoneControllerId\":\"5764778e9bd3dce8\",\"phoneControllerAvailable\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"awaitingThrow\",\"shooterId\":\"d65df89f702eec58\",\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":null,\"history\":[],\"firstShooterIndex\":0},\"hostId\":\"d65df89f702eec58\"}}"
     ],
     [
       "peerjs send",
       "host to phone",
-      "{\"from\":\"d65df89f702eec58\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"remoteId\":\"5764778e9bd3dce8\",\"remoteOnline\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"awaitingThrow\",\"shooterId\":\"d65df89f702eec58\",\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":null,\"history\":[],\"firstShooterIndex\":0},\"hostId\":\"d65df89f702eec58\"}}"
+      "{\"from\":\"d65df89f702eec58\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"phoneControllerId\":\"5764778e9bd3dce8\",\"phoneControllerAvailable\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"awaitingThrow\",\"shooterId\":\"d65df89f702eec58\",\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":0,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":0,\"winnerId\":null,\"lastRoll\":null,\"history\":[],\"firstShooterIndex\":0},\"hostId\":\"d65df89f702eec58\"}}"
     ],
     [
       "peerjs send",
@@ -348,7 +348,7 @@
     [
       "peerjs send",
       "host to bob",
-      "{\"from\":\"5764778e9bd3dce8\",\"to\":\"all\",\"msg\":{\"t\":\"shake\",\"intensity\":0.5},\"remote\":true}"
+      "{\"from\":\"5764778e9bd3dce8\",\"to\":\"all\",\"msg\":{\"t\":\"shake\",\"intensity\":0.5},\"phoneController\":true}"
     ],
     [
       "peerjs send",
@@ -363,32 +363,32 @@
     [
       "peerjs send",
       "bob to host",
-      "{\"from\":\"3d3052fe831a42c6\",\"to\":\"host\",\"msg\":{\"t\":\"pair\",\"remoteId\":\"c0ffee00c0ffee00\"}}"
+      "{\"from\":\"3d3052fe831a42c6\",\"to\":\"host\",\"msg\":{\"t\":\"bind-phone-controller\",\"phoneControllerId\":\"c0ffee00c0ffee00\"}}"
     ],
     [
       "peerjs send",
       "host to bob",
-      "{\"from\":\"d65df89f702eec58\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"remoteId\":\"5764778e9bd3dce8\",\"remoteOnline\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000,\"remoteId\":\"c0ffee00c0ffee00\",\"remoteOnline\":false}],\"game\":{\"phase\":\"awaitingThrow\",\"shooterId\":\"d65df89f702eec58\",\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":1,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":1,\"winnerId\":null,\"lastRoll\":{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[3,4],\"total\":7,\"hit\":\"seven\",\"points\":1},\"history\":[{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[3,4],\"total\":7,\"hit\":\"seven\",\"points\":1}],\"firstShooterIndex\":0},\"hostId\":\"d65df89f702eec58\"}}"
+      "{\"from\":\"d65df89f702eec58\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"phoneControllerId\":\"5764778e9bd3dce8\",\"phoneControllerAvailable\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000,\"phoneControllerId\":\"c0ffee00c0ffee00\",\"phoneControllerAvailable\":false}],\"game\":{\"phase\":\"awaitingThrow\",\"shooterId\":\"d65df89f702eec58\",\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":1,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":1,\"winnerId\":null,\"lastRoll\":{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[3,4],\"total\":7,\"hit\":\"seven\",\"points\":1},\"history\":[{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[3,4],\"total\":7,\"hit\":\"seven\",\"points\":1}],\"firstShooterIndex\":0},\"hostId\":\"d65df89f702eec58\"}}"
     ],
     [
       "peerjs send",
       "host to phone",
-      "{\"from\":\"d65df89f702eec58\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"remoteId\":\"5764778e9bd3dce8\",\"remoteOnline\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000,\"remoteId\":\"c0ffee00c0ffee00\",\"remoteOnline\":false}],\"game\":{\"phase\":\"awaitingThrow\",\"shooterId\":\"d65df89f702eec58\",\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":1,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":1,\"winnerId\":null,\"lastRoll\":{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[3,4],\"total\":7,\"hit\":\"seven\",\"points\":1},\"history\":[{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[3,4],\"total\":7,\"hit\":\"seven\",\"points\":1}],\"firstShooterIndex\":0},\"hostId\":\"d65df89f702eec58\"}}"
+      "{\"from\":\"d65df89f702eec58\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"phoneControllerId\":\"5764778e9bd3dce8\",\"phoneControllerAvailable\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000,\"phoneControllerId\":\"c0ffee00c0ffee00\",\"phoneControllerAvailable\":false}],\"game\":{\"phase\":\"awaitingThrow\",\"shooterId\":\"d65df89f702eec58\",\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":1,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":1,\"winnerId\":null,\"lastRoll\":{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[3,4],\"total\":7,\"hit\":\"seven\",\"points\":1},\"history\":[{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[3,4],\"total\":7,\"hit\":\"seven\",\"points\":1}],\"firstShooterIndex\":0},\"hostId\":\"d65df89f702eec58\"}}"
     ],
     [
       "peerjs send",
       "bob to host",
-      "{\"from\":\"3d3052fe831a42c6\",\"to\":\"host\",\"msg\":{\"t\":\"unpair\"}}"
+      "{\"from\":\"3d3052fe831a42c6\",\"to\":\"host\",\"msg\":{\"t\":\"unbind-phone-controller\"}}"
     ],
     [
       "peerjs send",
       "host to bob",
-      "{\"from\":\"d65df89f702eec58\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"remoteId\":\"5764778e9bd3dce8\",\"remoteOnline\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"awaitingThrow\",\"shooterId\":\"d65df89f702eec58\",\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":1,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":1,\"winnerId\":null,\"lastRoll\":{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[3,4],\"total\":7,\"hit\":\"seven\",\"points\":1},\"history\":[{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[3,4],\"total\":7,\"hit\":\"seven\",\"points\":1}],\"firstShooterIndex\":0},\"hostId\":\"d65df89f702eec58\"}}"
+      "{\"from\":\"d65df89f702eec58\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"phoneControllerId\":\"5764778e9bd3dce8\",\"phoneControllerAvailable\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"awaitingThrow\",\"shooterId\":\"d65df89f702eec58\",\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":1,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":1,\"winnerId\":null,\"lastRoll\":{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[3,4],\"total\":7,\"hit\":\"seven\",\"points\":1},\"history\":[{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[3,4],\"total\":7,\"hit\":\"seven\",\"points\":1}],\"firstShooterIndex\":0},\"hostId\":\"d65df89f702eec58\"}}"
     ],
     [
       "peerjs send",
       "host to phone",
-      "{\"from\":\"d65df89f702eec58\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"remoteId\":\"5764778e9bd3dce8\",\"remoteOnline\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"awaitingThrow\",\"shooterId\":\"d65df89f702eec58\",\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":1,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":1,\"winnerId\":null,\"lastRoll\":{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[3,4],\"total\":7,\"hit\":\"seven\",\"points\":1},\"history\":[{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[3,4],\"total\":7,\"hit\":\"seven\",\"points\":1}],\"firstShooterIndex\":0},\"hostId\":\"d65df89f702eec58\"}}"
+      "{\"from\":\"d65df89f702eec58\",\"to\":\"all\",\"msg\":{\"t\":\"state\",\"players\":[{\"id\":\"d65df89f702eec58\",\"name\":\"Alice\",\"color\":\"#e63946\",\"joinedAt\":1800000000000,\"phoneControllerId\":\"5764778e9bd3dce8\",\"phoneControllerAvailable\":true},{\"id\":\"3d3052fe831a42c6\",\"name\":\"Bob\",\"color\":\"#2a9d8f\",\"joinedAt\":1800000001000}],\"game\":{\"phase\":\"awaitingThrow\",\"shooterId\":\"d65df89f702eec58\",\"turnOrder\":[\"d65df89f702eec58\",\"3d3052fe831a42c6\"],\"scores\":{\"d65df89f702eec58\":1,\"3d3052fe831a42c6\":0},\"target\":10,\"streak\":1,\"winnerId\":null,\"lastRoll\":{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[3,4],\"total\":7,\"hit\":\"seven\",\"points\":1},\"history\":[{\"rollId\":\"roll-1\",\"shooter\":\"d65df89f702eec58\",\"faces\":[3,4],\"total\":7,\"hit\":\"seven\",\"points\":1}],\"firstShooterIndex\":0},\"hostId\":\"d65df89f702eec58\"}}"
     ],
     [
       "peerjs send",
@@ -402,23 +402,23 @@
     ]
   ],
   "names": {
-    "role": "remote",
+    "role": "phone-controller",
     "bind": {
-      "t": "pair",
-      "remoteId": "ID"
+      "t": "bind-phone-controller",
+      "phoneControllerId": "ID"
     },
     "unbind": {
-      "t": "unpair"
+      "t": "unbind-phone-controller"
     },
     "hello": {
-      "t": "remote-hello"
+      "t": "phone-controller-hello"
     },
     "key": {
-      "t": "remote-key",
+      "t": "phone-controller-key",
       "hash": "HASH"
     },
     "keyCleared": {
-      "t": "remote-key"
+      "t": "phone-controller-key"
     },
     "joinAsPhoneController": {
       "t": "join",
@@ -427,14 +427,7 @@
     "joinAsPlayer": {
       "t": "join",
       "ht": "SESSION",
-      "remote": "HASH"
-    },
-    "slot": {
-      "remoteId": "ID",
-      "remoteOnline": true
-    },
-    "stamp": {
-      "remote": true
+      "phoneController": "HASH"
     },
     "peers": {
       "type": "peers",
@@ -442,11 +435,12 @@
       "ids": [
         "PLAYER"
       ],
-      "remotes": [
+      "phoneControllers": [
         "ID"
       ]
     },
-    "path": "/remote",
+    "path": "/phone",
+    "formerPath": "/remote",
     "roleParam": "role",
     "closeNoJoin": 4002,
     "closeNotLinked": 4003,
@@ -454,7 +448,7 @@
     "attachment": {
       "id": "PLAYER",
       "joinedAt": 0,
-      "remoteHash": "HASH"
+      "phoneControllerKeyHash": "HASH"
     },
     "tableInRoomStorage": "table"
   }

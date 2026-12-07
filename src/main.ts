@@ -20,7 +20,6 @@ import { inviteLink, standaloneRoom, storedName, storeName } from "./platform/id
 import { beginSignIn, signOut, webSession, type HtSession } from "./platform/houseTandem";
 import { createPlaytime } from "./platform/playtime";
 import { keyHash, newIdentity } from "./net/identityKey";
-import { phoneControllerAvailableOf, phoneControllerIdOf } from "./net/wire";
 import { phoneControllerLink } from "./phoneController/link";
 import { DiceScene } from "./render/scene";
 import { UI } from "./ui";
@@ -166,12 +165,12 @@ async function boot() {
   /** The phone controller our slot holds, as the host last told it. */
   const boundPhoneControllerId = () => {
     const mine = me();
-    return mine && phoneControllerIdOf(mine);
+    return mine && mine.phoneControllerId;
   };
   /** Our phone controller is bound to us and Available (connected to the table) right now. */
   const phoneControllerAvailable = () => {
     const mine = me();
-    return !!phoneController && !!mine && phoneControllerIdOf(mine) === phoneController.id && !!phoneControllerAvailableOf(mine);
+    return !!phoneController && !!mine && mine.phoneControllerId === phoneController.id && !!mine.phoneControllerAvailable;
   };
   let phoneControllerWasAvailable = false;
 

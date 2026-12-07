@@ -22,8 +22,8 @@ export default defineConfig({
   build: {
     target: "es2022",
     chunkSizeWarningLimit: 1500,
-    // The table, and the phone-as-controller page (PHONE-CONTROLLER.md). That page is served at /remote,
-    // from remote.html: QR codes and shared links point there, so the file and the entry keep their names.
-    rollupOptions: { input: { main: "index.html", remote: "remote.html" } },
+    // The table, and the phone-as-controller page (PHONE-CONTROLLER.md). phone.html is named for its address:
+    // the static files serve it at /phone, where QR codes and shared links point (src/net/wire.ts).
+    rollupOptions: { input: { main: "index.html", "phone-controller": "phone.html" } },
   },
 });

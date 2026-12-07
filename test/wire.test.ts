@@ -8,6 +8,7 @@ import {
   bindPlayerControllerSlotMsg,
   CLOSE_NO_JOIN,
   CLOSE_NOT_LINKED,
+  FORMER_PHONE_CONTROLLER_PATH,
   joinAsPhoneControllerMsg,
   joinAsPlayerMsg,
   peersMsg,
@@ -16,8 +17,6 @@ import {
   phoneControllerHelloMsg,
   phoneControllerKeyMsg,
   phoneControllerKeyStorageKey,
-  phoneControllerStamp,
-  playerControllerSlotFields,
   RELAY_ROLE_PARAM,
   unbindPlayerControllerSlotMsg,
 } from "../src/net/wire";
@@ -27,9 +26,7 @@ import fixture from "./fixtures/wire.json";
 import { fakeCtx, FakeResponse, FakeSocket, stubRuntime } from "./relayFakes";
 
 /**
- * Pins the wire. Old tabs stay open across deploys and the relay Worker is
- * deployed separately from the pages, so what travels must never change by
- * accident: the addresses dialled, and the exact JSON of every message.
+ * Pins the wire: the addresses dialled, and the exact JSON of every message.
  *
  * One fixed session is played through the real client (RelayTransport,
  * PeerJsTransport, Room) and the real relay room (the Worker's Durable
@@ -37,11 +34,20 @@ import { fakeCtx, FakeResponse, FakeSocket, stubRuntime } from "./relayFakes";
  * says hello, shakes and throws, the player reconnects, then unbinds. Every
  * address and every frame, in order, must equal test/fixtures/wire.json.
  *
- * The fixture's "link", "relay" and "peerjs" sections were captured from the
- * code before the phone-controller rename. Its "names" section was written by
- * hand at the rename: the old names themselves, which the code now keeps in
- * the two wire modules (src/net/wire.ts, worker/src/wire.ts) and nowhere else.
- * A change to the fixture is a change to the protocol. To capture again on purpose:
+ * The fixture was recorded again, on purpose, when the wire names moved to
+ * the phone-controller vocabulary (controller lab #188): /phone,
+ * role "phone-controller", bind-phone-controller { phoneControllerId },
+ * unbind-phone-controller, phone-controller-hello, phone-controller-key,
+ * join { phoneController }, phoneControllerId and phoneControllerAvailable on
+ * a player, `phoneController` on an envelope, `phoneControllers` in the peers
+ * message, and phoneControllerKeyHash on a player's socket attachment.
+ * Nothing else in the "link", "relay" and "peerjs" sections changed. The
+ * "names" section lost "slot" and "stamp" (the helpers that spelled them are
+ * gone; the frames pin those fields) and gained "formerPath".
+ *
+ * A change to the fixture is a change to the protocol. Every deploy updates
+ * the table, the phone page and the Worker together, so a change is allowed,
+ * but only a deliberate one: capture again and say what changed and why.
  *   WIRE_CAPTURE=1 npx vitest run test/wire.test.ts
  */
 const CAPTURE = !!(globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env.WIRE_CAPTURE;
@@ -244,8 +250,8 @@ async function check(name: "names" | "link" | "relay" | "peerjs", got: unknown) 
   writeFileSync(fileURLToPath(new URL("./fixtures/wire.json", import.meta.url)), JSON.stringify(captured, null, 2) + "\n");
 }
 
-describe("the wire is what it was before the phone-controller rename", () => {
-  it("the names kept in the wire modules", async () => {
+describe("the wire", () => {
+  it("the names in the wire modules", async () => {
     await check("names", {
       role: PHONE_CONTROLLER_ROLE,
       bind: bindPlayerControllerSlotMsg("ID"),
@@ -255,10 +261,9 @@ describe("the wire is what it was before the phone-controller rename", () => {
       keyCleared: phoneControllerKeyMsg(null),
       joinAsPhoneController: joinAsPhoneControllerMsg("KEY"),
       joinAsPlayer: joinAsPlayerMsg("SESSION", "HASH"),
-      slot: playerControllerSlotFields("ID", true),
-      stamp: phoneControllerStamp(true),
       peers: peersMsg(["PLAYER"], ["ID"]),
       path: PHONE_CONTROLLER_PATH,
+      formerPath: FORMER_PHONE_CONTROLLER_PATH,
       roleParam: RELAY_ROLE_PARAM,
       closeNoJoin: CLOSE_NO_JOIN,
       closeNotLinked: CLOSE_NOT_LINKED,
@@ -387,6 +392,19 @@ describe("the wire is what it was before the phone-controller rename", () => {
     bob.leave();
     phone.leave();
     await check("relay", log);
+  });
+
+  it("a relay socket with a role from before the rename is refused, not taken for a player", async () => {
+    const worker = (await import(/* @vite-ignore */ WORKER)) as WorkerModule;
+    const dial = async (role: string) =>
+      (await worker.default.fetch(
+        new Request(`https://dice.housetandem.com/api/relay/WIRE?id=0123456789abcdef&role=${role}`, { headers: { Upgrade: "websocket" } }) as never,
+        {} as never,
+      )) as FakeResponse;
+    // A phone page loaded before the deploy still dials with role=remote.
+    const refused = await dial("remote");
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toEqual({ error: "bad role" });
   });
 
   it("a PeerJS room: peer ids, connection options and every message", async () => {

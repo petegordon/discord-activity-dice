@@ -13,23 +13,33 @@ This document was first called *Shaker Remote* and spoke of a "remote" that a pl
 - A **PlayerControllerSlot** is the binding of one phone controller to one player. It exists from the moment it is **bound** until it is **unbound**; there is no empty slot. In a Discord Activity the player exists first (the Discord user), and their phone binds a slot on that player.
 - Players **connect** a phone, and **disconnect** it.
 
-The names that travel between browsers, the relay and the host, and the ones a browser stores, are older than this vocabulary and **do not change**: tabs stay open across deploys, and QR codes and shared links are already out there. They appear below in `code`, as they are on the wire. In the code they are kept in two modules and nowhere else: `src/net/wire.ts` (shared by the browser and the Worker) and `worker/src/wire.ts` (what the relay room keeps on each socket). `test/wire.test.ts` plays a whole session and compares every address dialled and every frame with a capture made before the rename.
+The wire uses the same words as the code. Every deploy updates the table, the phone page and the Worker together, so a wire name can change when the vocabulary does; the names below replaced the older "remote" and "pair" ones in one step (controller lab #188). They are in `src/net/wire.ts` (shared by the browser and the Worker) and `src/net/protocol.ts`; `test/wire.test.ts` pins them against a recorded session.
 
-| On the wire, or stored | What it is | In the code |
+| On the wire | What it is | In the code |
 |---|---|---|
-| `role=remote` in a relay socket's address; `role: "remote"` in PeerJS metadata and on the relay's sockets | the connection is a phone controller | `PHONE_CONTROLLER_ROLE` |
-| `{ t: "pair", remoteId }` | bind a PlayerControllerSlot: this phone controller, to the sender | `Room.bindPlayerControllerSlot()` |
-| `{ t: "unpair" }` | unbind the sender's PlayerControllerSlot | `Room.unbindPlayerControllerSlot()` |
-| `{ t: "remote-hello" }` | a phone controller asks for the state | `phoneControllerHelloMsg()` |
-| `{ t: "remote-key", hash }` and `remote` in `{ t: "join" }`, to the relay | which phone controller may play for this player | `RelayTransport.registerPhoneController()` |
-| `player.remoteId` | the phone controller the player's slot holds | `phoneControllerIdOf(player)` |
-| `player.remoteOnline` | that phone controller is Available | `phoneControllerAvailableOf(player)` |
-| `remote: true` on an envelope | a phone controller sent it | `isFromPhoneController(envelope)` |
-| `remotes` in the relay's `peers` message | the phone controllers connected | `phoneControllerIdsInPeers(peers)` |
-| `/remote?room=…&t=…#k=…` (`remote.html`) | the phone-as-controller page | `phoneControllerLink()` |
-| `dice.remote.<room>` in `sessionStorage` | the phone's key, kept for a refresh | `phoneControllerKeyStorageKey(room)` |
-| `remoteHash`, `orphanedAt` on the relay's sockets | the player's registered key hash; since when a phone controller's player has been away | `worker/src/wire.ts` |
-| `shaker` (achievement id), `shakerRolls` (saved stat) | rolls thrown from a phone controller | `src/achievements/` |
+| `role=phone-controller` in a relay socket's address; `role: "phone-controller"` in PeerJS metadata and on the relay's sockets | the connection is a phone controller | `PHONE_CONTROLLER_ROLE` |
+| `{ t: "bind-phone-controller", phoneControllerId }` | bind a PlayerControllerSlot: this phone controller, to the sender | `Room.bindPlayerControllerSlot()` |
+| `{ t: "unbind-phone-controller" }` | unbind the sender's PlayerControllerSlot | `Room.unbindPlayerControllerSlot()` |
+| `{ t: "phone-controller-hello" }` | a phone controller asks for the state | `phoneControllerHelloMsg()` |
+| `{ t: "phone-controller-key", hash }` and `phoneController` in `{ t: "join" }`, to the relay | which phone controller may play for this player | `RelayTransport.registerPhoneController()` |
+| `player.phoneControllerId` | the phone controller the player's slot holds | the same |
+| `player.phoneControllerAvailable` | that phone controller is Available | the same |
+| `phoneController: true` on an envelope | a phone controller sent it | the same |
+| `phoneControllers` in the relay's `peers` message | the phone controllers connected | the same |
+| `/phone?room=…&t=…#k=…` (`phone.html`) | the phone-as-controller page | `phoneControllerLink()` |
+
+What is stored, and what still has an old name:
+
+| Stored | Where | Name |
+|---|---|---|
+| the phone's key, kept for a refresh | the phone's `sessionStorage` | `dice.remote.<room>`. **Kept**: stored data outlives a deploy. |
+| the table (players, game, accounts) | the relay room's storage, key `table` | A player's slot is saved as `phoneControllerId` / `phoneControllerAvailable`. A table saved before the rename has `remoteId` / `remoteOnline`; these are read into the new names when the room loads (`readSavedPlayers` in `worker/src/wire.ts`), so the bound phone stays bound, and the next save writes the new names. |
+| `phoneControllerKeyHash`, `orphanedAt` on the relay's sockets | socket attachments | A deploy closes every socket, so no attachment from an earlier version is ever read. |
+| `shaker` (achievement id), `shakerRolls` (saved stat) | players' accounts | **Kept**: rolls thrown from a phone controller. |
+
+The page's old address still works: the Worker redirects `/remote` (with its query string) to `/phone`, so a QR code still on a screen, a link already shared or a phone tab left open gets to the page. The key is in the `#` fragment, which the browser carries across the redirect.
+
+A page loaded before a deploy keeps its old script until it is reloaded. The relay and the PeerJS host refuse a connection whose role they don't know (the old `role=remote`), so an old phone page can never be taken for a player; reloading it fixes it.
 
 ## 1. Why
 
@@ -66,7 +76,7 @@ A phone's own browser tab is a top-level page, so motion works there. The phone 
 
 When motion **is** available, the 📱 option still exists in the menu (⋯) as a secondary choice, e.g. for a phone on a stand or a tablet. The cup works as it does today.
 
-### 2.2 On the phone controller (phone browser at `/remote`)
+### 2.2 On the phone controller (phone browser at `/phone`)
 
 A single, lightweight full-screen page, with no Three.js or cannon-es, so it loads fast on mobile data.
 
@@ -123,14 +133,14 @@ Only used for UI choices (QR first vs *Open on this phone* first), never for rul
 
 ### 4.1 Phone controller identity
 
-Each phone controller gets its **own** keypair, reusing `newIdentity()`: `remoteKey` and `remoteId = H(remoteKey)`.
+Each phone controller gets its **own** keypair, reusing `newIdentity()`: `remoteKey` and `phoneControllerId = H(remoteKey)`.
 
 It must **not** reuse the player's id. The relay closes an existing socket when the same id connects (`"replaced"`), so the phone controller would kick the Discord player off the table.
 
 ### 4.2 The link
 
 ```
-https://dice.housetandem.com/remote?room=<roomId>&t=<relay|peerjs>#k=<remoteKey>
+https://dice.housetandem.com/phone?room=<roomId>&t=<relay|peerjs>#k=<remoteKey>
 ```
 
 - **Origin:** always the public origin (`PUBLIC_ORIGIN`, from the build env, default `https://dice.housetandem.com`). Inside Discord, `location.origin` is `*.discordsays.com`, which a phone browser can't use.
@@ -139,18 +149,18 @@ https://dice.housetandem.com/remote?room=<roomId>&t=<relay|peerjs>#k=<remoteKey>
 
 ### 4.3 Binding (host-authoritative)
 
-1. The table player generates the phone controller identity and sends `{ t: "pair", remoteId }` to the host. The transport authenticates the sender as the player.
-2. The host records `player.remoteId = remoteId`, replacing any previous one, and broadcasts `state`.
+1. The table player generates the phone controller identity and sends `{ t: "bind-phone-controller", phoneControllerId }` to the host. The transport authenticates the sender as the player.
+2. The host records `player.phoneControllerId = phoneControllerId`, replacing any previous one, and broadcasts `state`.
    - The binding lives in `Player`, so it survives host migration via `restore()`.
    - Every client can map a phone controller's `shake` to the right player.
-3. The phone controller connects with its own key, with `role=remote` (§5). It sends `{ t: "remote-hello" }`.
-4. The host checks that some player has `remoteId === from`. If not, it replies `{ t: "remote-status", linked: false }` and the phone controller shows *no longer linked*.
-5. `{ t: "unpair" }` from the player clears `remoteId`. **New link** is unbind plus bind with a fresh identity, so any old QR or link becomes useless.
+3. The phone controller connects with its own key, with `role=phone-controller` (§5). It sends `{ t: "phone-controller-hello" }`.
+4. The host checks that some player has `phoneControllerId === from`. If not, it replies `{ t: "remote-status", linked: false }` and the phone controller shows *no longer linked*.
+5. `{ t: "unbind-phone-controller" }` from the player clears `phoneControllerId`. **New link** is unbind plus bind with a fresh identity, so any old QR or link becomes useless.
 
 ### 4.4 What the phone controller may do
 
-- **Send `throw`** to the host. The host resolves `remoteId` to its player and runs the normal `canThrow` and busy checks **as that player**. The table player and their phone controller share one turn. Whichever throws first wins; the other is refused, as a duplicate throw is today.
-- **Broadcast `shake`.** Clients accept it if `from` is the shooter **or** the shooter's `remoteId`.
+- **Send `throw`** to the host. The host resolves `phoneControllerId` to its player and runs the normal `canThrow` and busy checks **as that player**. The table player and their phone controller share one turn. Whichever throws first wins; the other is refused, as a duplicate throw is today.
+- **Broadcast `shake`.** Clients accept it if `from` is the shooter **or** the shooter's `phoneControllerId`.
 - **Nothing else.** No `hello`, `start` or `rematch`, and it never appears in `players`.
 
 ## 5. Transport & server changes
@@ -159,13 +169,13 @@ https://dice.housetandem.com/remote?room=<roomId>&t=<relay|peerjs>#k=<remoteKey>
 
 The relay (`worker/src/index.ts`) needs these changes:
 
-- **Role parameter.** `/api/relay/:room?id&key&role=remote` stores `role` in the socket attachment.
+- **Role parameter.** `/api/relay/:room?id&key&role=phone-controller` stores `role` in the socket attachment.
 - **Never host.** Host = earliest **player** socket; phone controllers are excluded from the ordering.
   - This is the critical one. Today a phone controller that connected first, or survived the table host leaving, would become host and stall the game, because it doesn't run `HostAuthority`.
 - **Peers list.** `peers` lists only players.
-  - Optionally send a separate `remotes` list, so the host can show the 📱 badge as *connected* vs *bound but not connected*.
+  - Optionally send a separate `phoneControllers` list, so the host can show the 📱 badge as *connected* vs *bound but not connected*.
 - **Phone controller messages.**
-  - A phone controller may send `to: "host"` (`throw`, `remote-hello`) and `to: "all"` only for `shake`.
+  - A phone controller may send `to: "host"` (`throw`, `phone-controller-hello`) and `to: "all"` only for `shake`.
   - A phone controller receives everything the host broadcasts.
 - **Limits.** Cap of 1 phone controller socket per bound player is enforced by the host, not the relay. Phone controllers count toward `MAX_SOCKETS_PER_ROOM`; raise it from 32 to 48. The shake rate limit applies as today.
 
@@ -173,22 +183,22 @@ The relay (`worker/src/index.ts`) needs these changes:
 
 The PeerJS transport (`src/net/peerjs.ts`) needs these changes:
 
-- `options.role = "remote"`: the transport **never** tries to claim `dice-<room>-host`, either at first connect or after losing the host. It only joins, and keeps retrying until the migration deadline.
+- `options.role = "phone-controller"`: the transport **never** tries to claim `dice-<room>-host`, either at first connect or after losing the host. It only joins, and keeps retrying until the migration deadline.
 - The host's `admit` verifies the key as today and tags the connection's role from the `metadata`. Phone controllers are excluded from the `peers` emit and from the `successionDelay` ranking.
 - Heartbeat and dead-timeout apply to phone controllers too.
 
 ### 5.3 Protocol (`src/net/protocol.ts`)
 
 ```ts
-| { t: "pair"; remoteId: string }               // player → host
-| { t: "unpair" }                               // player → host
-| { t: "remote-hello" }                         // remote → host
+| { t: "bind-phone-controller"; phoneControllerId: string }             // player → host
+| { t: "unbind-phone-controller" }              // player → host
+| { t: "phone-controller-hello" }                         // phone controller → host
 | { t: "remote-status"; linked: boolean; playerId?: string }  // host → remote (to: that remote; see below)
 ```
 
-- **`Player` change:** add `remoteId?: string`.
+- **`Player` change:** add `phoneControllerId?: string`.
 - **`isEnvelope`:** the `MSG_TYPES` set grows to include the new types.
-- **Directed send:** `remote-status` is the first host→one-peer message. Add `Target = "host" | "all" | { peer: string }`, or simply broadcast it. It carries no secret, and phone controllers can match on `playerId`. **Recommendation:** broadcast it to keep the transports unchanged. The phone controller derives *linked* from `state` (any player with `remoteId === me`), so `remote-status` is a convenience.
+- **Directed send:** `remote-status` is the first host→one-peer message. Add `Target = "host" | "all" | { peer: string }`, or simply broadcast it. It carries no secret, and phone controllers can match on `playerId`. **Recommendation:** broadcast it to keep the transports unchanged. The phone controller derives *linked* from `state` (any player with `phoneControllerId === me`), so `remote-status` is a convenience.
 
 ### 5.4 No spoilers on the phone controller
 
@@ -199,14 +209,14 @@ The `roll` message gets `landsInMs` (the host already knows `frameCount * FRAME_
 | File | Change |
 |---|---|
 | `src/platform/capabilities.ts` | **new** — detection in §3 |
-| `src/phoneController/main.ts`, `remote.html`, `src/phoneController/phoneController.css` | **new** — the phone-as-controller page. Second Vite entry (`build.rollupOptions.input`); the Worker serves `/remote` → `remote.html` |
+| `src/phoneController/main.ts`, `phone.html`, `src/phoneController/phoneController.css` | **new** — the phone-as-controller page. Second Vite entry (`build.rollupOptions.input`); the Worker serves `/phone` → `phone.html` |
 | `src/phoneController/link.ts` | **new** — build and parse the link, `PUBLIC_ORIGIN` |
 | `src/ui.ts` (planned as a module of its own) | the phone-as-controller sheet: QR + link, copy fallback, Open in browser |
 | `src/input/controller.ts` | consumes `capabilities`; reused unchanged by the phone-as-controller page (same `ThrowController`, `ShakeTracker`) |
-| `src/net/room.ts` | `bindPlayerControllerSlot()`, `unbindPlayerControllerSlot()`. Shake acceptance via `remoteId`. A phone controller role that skips `hello` and never builds a `HostAuthority` |
-| `src/game/host.ts` | `bindPlayerControllerSlot`, `unbindPlayerControllerSlot`, and answering `remote-hello`. `throw(from)` resolves `remoteId` → player |
+| `src/net/room.ts` | `bindPlayerControllerSlot()`, `unbindPlayerControllerSlot()`. Shake acceptance via `phoneControllerId`. A phone controller role that skips `hello` and never builds a `HostAuthority` |
+| `src/game/host.ts` | `bindPlayerControllerSlot`, `unbindPlayerControllerSlot`, and answering `phone-controller-hello`. `throw(from)` resolves `phoneControllerId` → player |
 | `src/net/relay.ts`, `src/net/peerjs.ts` | `role` option (§5) |
-| `worker/src/index.ts` | roles in `RelayRoom`; `/remote` route |
+| `worker/src/index.ts` | roles in `RelayRoom`; `/phone` route |
 | `src/main.ts`, `src/ui.ts` | 📱 button and badge; *Shake your phone!* zone state |
 | `src/platform/discord.ts` | expose the `sdk` (for `openExternalLink`) |
 
@@ -290,7 +300,7 @@ The `roll` message gets `landsInMs` (the host already knows `frameCount * FRAME_
 1. `capabilities.ts`; refactor `ThrowController` to use it; the cup zone respects `blocked`/`unavailable` and keeps Quick roll (D1).
 2. Protocol and `HostAuthority` binding, with unit tests.
 3. Relay roles and PeerJS roles (never-host), with tests.
-4. The phone-as-controller page (second Vite entry, `/remote` route), reusing `ThrowController`.
+4. The phone-as-controller page (second Vite entry, `/phone` route), reusing `ThrowController`.
 5. The phone-as-controller sheet: QR, link, copy fallback, `openExternalLink`; 📱 badge.
 6. `landsInMs` and the phone controller callouts.
 7. Room tickets for Discord rooms (D4).
@@ -301,11 +311,11 @@ The `roll` message gets `landsInMs` (the host already knows `frameCount * FRAME_
 
 Differences from the plan above:
 
-- **No `remote-status` message.** The phone controller works out whether it's linked from `state`: is any player's `remoteId` its own id? The host answers `remote-hello` with a state broadcast. Transports stay unchanged.
+- **No `remote-status` message.** The phone controller works out whether it's linked from `state`: is any player's `phoneControllerId` its own id? The host answers `phone-controller-hello` with a state broadcast. Transports stay unchanged.
 - **Where 📱 lives.** There's no ⋯ menu. 📱 sits in the top bar, which now stays above the lobby and match-over cards. The lobby also shows **📱 Phone as controller** where motion is off.
-- **The phone controller flag on envelopes.** Both the relay and the PeerJS host set `Envelope.remote`; they never take it from the sender. The host lets a phone controller send only `remote-hello` and `throw`, so a phone controller can never join as a player.
+- **The phone controller flag on envelopes.** Both the relay and the PeerJS host set `Envelope.phoneController`; they never take it from the sender. The host lets a phone controller send only `phone-controller-hello` and `throw`, so a phone controller can never join as a player.
 - **PeerJS role.** It's self-declared in the connection metadata. That isn't an escalation: anyone with a standalone room code can already join as a player.
-- **Relay `peers`.** It's now `{ ids: players, remotes }`. Older clients ignore `remotes`, and older socket attachments without a role count as players.
+- **Relay `peers`.** It's now `{ ids: players, phoneControllers }`. Older clients ignore `phoneControllers`, and older socket attachments without a role count as players.
 - **Room tickets.** `/api/token` takes `{ code, instanceId, playerId }` and returns `{ access_token, room, ticket }`.
   - The room is `"d" + 30 hex` of an HMAC of the instance id. The ticket is an HMAC of the room and the player id.
   - The HMAC key is derived from `DISCORD_CLIENT_SECRET`, so there's no new secret to manage.

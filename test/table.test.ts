@@ -195,6 +195,22 @@ describe("TableServer (the relay room is the host)", () => {
     expect(old.table.accounts.get("a")).toBe("11");
     expect(old.table.logins.size).toBe(0);
   });
+
+  it("a room saved before the wire names changed keeps its bound phone, under today's names", () => {
+    const { table, saved } = setup();
+    table.connected([A]);
+    table.handle(A, hello("Ann"), false);
+    // What an earlier version stored: the slot as remoteId / remoteOnline on the player.
+    const before = JSON.parse(JSON.stringify(saved())) as Saved;
+    Object.assign(before.players[0], { remoteId: "0123456789abcdef", remoteOnline: true });
+
+    const again = setup();
+    again.table.restore(before);
+    expect(again.table.authority.players[0]).toMatchObject({ id: "a", phoneControllerId: "0123456789abcdef", phoneControllerAvailable: true });
+    expect(JSON.stringify(again.table.authority.state())).not.toContain("remote");
+    // The next save writes today's names only.
+    expect(JSON.stringify(again.table.snapshot())).not.toContain("remote");
+  });
 });
 
 describe("room tickets carry the account", () => {

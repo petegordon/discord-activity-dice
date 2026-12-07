@@ -1,24 +1,14 @@
 import type { Faces } from "../game/rules";
 import type { GameState } from "../game/sevenElevenDoubles";
 import type { Quat, Vec3 } from "../dice/faces";
-import {
-  MSG_BIND_PLAYER_CONTROLLER_SLOT,
-  MSG_PHONE_CONTROLLER_HELLO,
-  MSG_UNBIND_PLAYER_CONTROLLER_SLOT,
-  type BindPlayerControllerSlotMsg,
-  type PhoneControllerHelloMsg,
-  type PlayerControllerSlotFields,
-  type SenderStamp,
-  type UnbindPlayerControllerSlotMsg,
-} from "./wire";
+import type { BindPlayerControllerSlotMsg, PhoneControllerHelloMsg, UnbindPlayerControllerSlotMsg } from "./wire";
 
 export type { Role, ServerMsg } from "./wire";
 
 /**
- * A person at the table. A player's phone controller, when one is bound, is
- * carried on the player as two fields with older names: read and write them
- * through wire.ts (phoneControllerIdOf, phoneControllerAvailableOf, …). See
- * PHONE-CONTROLLER.md.
+ * A person at the table. A player's PlayerControllerSlot for a phone is the two
+ * phoneController… fields: there is no slot object, the slot exists while
+ * `phoneControllerId` is present. See PHONE-CONTROLLER.md.
  */
 export type Player = {
   id: string;
@@ -26,7 +16,11 @@ export type Player = {
   avatarUrl?: string;
   color: string;
   joinedAt: number;
-} & PlayerControllerSlotFields;
+  /** Id of the phone controller bound to this player. Present for as long as the slot exists. */
+  phoneControllerId?: string;
+  /** Whether that phone controller is Available (its page is open and connected) right now. */
+  phoneControllerAvailable?: boolean;
+};
 
 /** A throw gesture, already reduced to table space. See input/throw.ts. */
 export type ThrowInput = {
@@ -77,11 +71,10 @@ export type Msg =
 export type Target = "host" | "all";
 
 /**
- * The relay or the PeerJS host stamps an envelope when its sender connected as
- * a phone controller (SenderStamp in wire.ts; read it with isFromPhoneController).
- * The stamp is never taken from the sender.
+ * `phoneController`: the sender connected as a phone controller. Set by the
+ * relay or the PeerJS host, never taken from the sender.
  */
-export type Envelope = { from: string; to: Target; msg: Msg } & SenderStamp;
+export type Envelope = { from: string; to: Target; msg: Msg; phoneController?: boolean };
 
 /** The only message type a non-host may broadcast; transports drop the rest. */
 export const CLIENT_BROADCASTS: ReadonlySet<string> = new Set(["shake"]);
@@ -92,9 +85,9 @@ const MSG_TYPES = new Set<string>([
   "shake",
   "throw",
   "roll",
-  MSG_BIND_PLAYER_CONTROLLER_SLOT,
-  MSG_UNBIND_PLAYER_CONTROLLER_SLOT,
-  MSG_PHONE_CONTROLLER_HELLO,
+  "bind-phone-controller",
+  "unbind-phone-controller",
+  "phone-controller-hello",
   "start",
   "rematch",
   "achievement",

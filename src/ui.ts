@@ -1,7 +1,6 @@
 import { TARGET_OPTIONS } from "./game/rules";
 import type { GameState, RollRecord } from "./game/sevenElevenDoubles";
 import type { Player } from "./net/protocol";
-import { phoneControllerAvailableOf, phoneControllerIdOf } from "./net/wire";
 import type { TransportStatus } from "./net/transport";
 // Registers <uf-signin>, the shared House Tandem sign-in button (index.html uses it).
 import "@usersfirst/identity/elements/uf-signin";
@@ -204,8 +203,8 @@ export class UI {
           const li = el("li", { className: "player" + (p.id === game.shooterId && game.phase === "awaitingThrow" ? " shooter" : "") });
           li.style.setProperty("--pc", p.color);
           li.append(avatar(p), el("span", { className: "name", text: p.id === selfId ? `${p.name} (you)` : p.name }));
-          if (phoneControllerIdOf(p)) {
-            const available = phoneControllerAvailableOf(p);
+          if (p.phoneControllerId) {
+            const available = p.phoneControllerAvailable;
             const badge = el("span", { className: "phone-controller-badge" + (available ? " online" : ""), text: "📱" });
             badge.title = available ? "Phone controller connected" : "Phone controller not connected";
             li.append(badge);
