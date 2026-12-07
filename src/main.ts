@@ -20,7 +20,8 @@ import { inviteLink, standaloneRoom, storedName, storeName } from "./platform/id
 import { beginSignIn, signOut, webSession, type HtSession } from "./platform/houseTandem";
 import { createPlaytime } from "./platform/playtime";
 import { keyHash, newIdentity } from "./net/identityKey";
-import { remoteLink } from "./remote/link";
+import { phoneControllerAvailableOf, phoneControllerIdOf } from "./net/wire";
+import { phoneControllerLink } from "./phoneController/link";
 import { DiceScene } from "./render/scene";
 import { UI } from "./ui";
 
@@ -29,8 +30,8 @@ const THROW_ACK_TIMEOUT_MS = 4_000;
 /** Let the result callout breathe before the shooter can throw again. */
 const AFTER_LANDING_MS = 700;
 
-/** Don't re-send a pairing the host hasn't reflected yet more often than this. */
-const REPAIR_MS = 3_000;
+/** Don't re-send a bind the host hasn't reflected yet more often than this. */
+const REBIND_MS = 3_000;
 /**
  * Time in game stops counting after this long with nothing happening: no
  * input here and no roll or state change at the table. Watching friends roll
@@ -46,8 +47,8 @@ async function boot() {
   let controller: ThrowController | null = null;
   let calibration: CalibrationSheet | null = null;
   let discord: DiscordSession | null = null;
-  /** Our shaker remote's identity, once the 📱 sheet has been opened. */
-  let remote: { id: string; key: string; hash: string; sentAt: number } | null = null;
+  /** Our phone controller's identity, once the 📱 sheet has been opened. */
+  let phoneController: { id: string; key: string; hash: string; sentAt: number } | null = null;
 
   const ui = new UI(
     {
@@ -70,13 +71,13 @@ async function boot() {
         return audio.muted;
       },
       copyInvite: () => navigator.clipboard.writeText(inviteLink(roomId, transportKind)),
-      openRemote: () => void openRemote(false),
+      openPhoneSheet: () => void openPhoneSheet(false),
       calibrate: () => calibration?.open(),
-      remoteNewLink: () => void openRemote(true),
-      remoteUnpair: () => {
-        room?.unpair();
-        remote = null;
-        ui.hidePair();
+      newPhoneLink: () => void openPhoneSheet(true),
+      disconnectPhone: () => {
+        room?.unbindPlayerControllerSlot();
+        phoneController = null;
+        ui.hidePhoneSheet();
       },
       signIn: () => {
         beginSignIn().catch((e: Error) => ui.hint(e.message));
@@ -162,12 +163,20 @@ async function boot() {
   const playerById = (id: string | null) => players.find((p) => p.id === id);
   const myTurn = () => shown.phase === "awaitingThrow" && shown.shooterId === self.id && !rolling && !cooling && awaitingAck === undefined;
   const me = () => playerById(self.id);
-  /** Our paired phone is connected to the table right now. */
-  const remoteOnline = () => !!remote && me()?.remoteId === remote.id && !!me()?.remoteOnline;
-  let remoteWasOnline = false;
+  /** The phone controller our slot holds, as the host last told it. */
+  const boundPhoneControllerId = () => {
+    const mine = me();
+    return mine && phoneControllerIdOf(mine);
+  };
+  /** Our phone controller is bound to us and Available (connected to the table) right now. */
+  const phoneControllerAvailable = () => {
+    const mine = me();
+    return !!phoneController && !!mine && phoneControllerIdOf(mine) === phoneController.id && !!phoneControllerAvailableOf(mine);
+  };
+  let phoneControllerWasAvailable = false;
 
   /** Why the phone is the cup here; shown on the 📱 sheet. */
-  function remoteWhy() {
+  function phoneSheetWhy() {
     // On Discord mobile the same phone can't be the table and the cup (leaving Discord drops the table), so ask for a second device.
     if (inDiscord && discord?.mobile) {
       return "Discord doesn't let Activities read motion sensors. Scan this with a second phone or tablet to use it as your dice cup, or use Quick roll.";
@@ -179,37 +188,36 @@ async function boot() {
     return "Scan this with another phone to use it as your dice cup, handy with this device on a stand.";
   }
 
-  function paintPair() {
-    if (!remote || !ui.pairOpen) return;
-    const link = remoteLink(roomId, transportKind, remote.key);
-    ui.showPair({
+  function paintPhoneSheet() {
+    if (!phoneController || !ui.phoneSheetOpen) return;
+    const link = phoneControllerLink(roomId, transportKind, phoneController.key);
+    ui.showPhoneSheet({
       link,
       qrSvg: renderSVG(link, { ecc: "M", border: 1 }),
-      why: remoteWhy(),
-      paired: me()?.remoteId === remote.id,
-      online: remoteOnline(),
+      why: phoneSheetWhy(),
+      bound: boundPhoneControllerId() === phoneController.id,
+      available: phoneControllerAvailable(),
     });
   }
 
-  /** Show the 📱 sheet, pairing a new remote first if we have none (or `fresh` asks for a new link). */
-  async function openRemote(fresh: boolean) {
+  /** Show the 📱 sheet, binding a new phone controller first if we have none (or `fresh` asks for a new link). */
+  async function openPhoneSheet(fresh: boolean) {
     if (!room) return;
-    if (fresh || !remote) {
+    if (fresh || !phoneController) {
       const { id, key } = await newIdentity();
       const hash = await keyHash(key);
-      remote = { id, key, hash, sentAt: Date.now() };
-      room.pair(id, hash);
+      phoneController = { id, key, hash, sentAt: Date.now() };
+      room.bindPlayerControllerSlot(id, hash);
     }
-    ui.openPair();
-    paintPair();
+    ui.openPhoneSheet();
+    paintPhoneSheet();
   }
 
-  /** The host may have lost our pairing (e.g. we were dropped and rejoined); quietly re-send it. */
-  function keepPaired() {
-    const mine = me();
-    if (!remote || !mine || mine.remoteId === remote.id || Date.now() - remote.sentAt < REPAIR_MS) return;
-    remote.sentAt = Date.now();
-    r.pair(remote.id, remote.hash);
+  /** The host may have lost our PlayerControllerSlot (e.g. we were dropped and rejoined); quietly bind it again. */
+  function keepPlayerControllerSlotBound() {
+    if (!phoneController || !me() || boundPhoneControllerId() === phoneController.id || Date.now() - phoneController.sentAt < REBIND_MS) return;
+    phoneController.sentAt = Date.now();
+    r.bindPlayerControllerSlot(phoneController.id, phoneController.hash);
   }
 
   function refresh() {
@@ -217,9 +225,9 @@ async function boot() {
     const shooter = playerById(shown.shooterId);
     const mine = myTurn();
     // No motion here: the cup is hidden and the phone (or Quick roll) throws.
-    const phoneIsCup = !!controller?.motionOff || remoteOnline();
+    const phoneIsCup = !!controller?.motionOff || phoneControllerAvailable();
     controller?.setEnabled(mine && !phoneIsCup);
-    ui.showLobbyPhone(!!controller?.motionOff && !remoteOnline());
+    ui.showLobbyPhone(!!controller?.motionOff && !phoneControllerAvailable());
     ui.showCalibrate(controller?.motion === "active" || controller?.motion === "needs-permission");
     if (shown.phase !== "awaitingThrow") ui.setZone("hidden");
     else if (rolling || awaitingAck !== undefined) ui.setZone("rolling");
@@ -228,7 +236,7 @@ async function boot() {
       ui.setZone("mine", {
         color: shooter?.color,
         motion: controller?.motion === "active",
-        remote: phoneIsCup ? { online: remoteOnline(), why: "Roll with your phone, or use Quick roll" } : undefined,
+        phoneController: phoneIsCup ? { available: phoneControllerAvailable(), why: "Roll with your phone, or use Quick roll" } : undefined,
       });
     } else ui.setZone("waiting", { shooterName: shooter?.name });
     ui.showEnableMotion(mine && !phoneIsCup && controller?.motion === "needs-permission");
@@ -271,14 +279,14 @@ async function boot() {
     playtime.noteActivity();
     players = p;
     if (!rolling) shown = game;
-    keepPaired();
-    const online = remoteOnline();
-    if (online !== remoteWasOnline) {
-      ui.hint(online ? "📱 Phone connected. Shake it on your turn!" : "📱 Phone disconnected");
-      if (online && ui.pairOpen) setTimeout(() => ui.hidePair(), 1200);
+    keepPlayerControllerSlotBound();
+    const available = phoneControllerAvailable();
+    if (available !== phoneControllerWasAvailable) {
+      ui.hint(available ? "📱 Phone controller connected. Shake it on your turn!" : "📱 Phone controller disconnected");
+      if (available && ui.phoneSheetOpen) setTimeout(() => ui.hidePhoneSheet(), 1200);
     }
-    remoteWasOnline = online;
-    paintPair();
+    phoneControllerWasAvailable = available;
+    paintPhoneSheet();
     refresh();
   });
 
@@ -320,7 +328,7 @@ async function boot() {
   });
 
   r.on("role", () => refresh());
-  r.on("status", (s) => ui.showRemoteButton(s.kind === "connected"));
+  r.on("status", (s) => ui.showPhoneControllerButton(s.kind === "connected"));
   r.on("status", (s) => ui.status(s, transportKind === "peerjs" && s.kind === "failed" ? inviteLink(roomId, "relay") : undefined));
 
   if (debug) Object.assign(window, { dice: { room: r, scene, self } });

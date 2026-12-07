@@ -2,6 +2,7 @@ import { HostAuthority, sanitizeAvatar, type PlanFn } from "../game/host";
 import { createGame, type GameState } from "../game/sevenElevenDoubles";
 import type { Envelope, Msg, Player, Role, RollPlan, ThrowInput } from "./protocol";
 import { Emitter, type Transport, type TransportStatus } from "./transport";
+import { bindPlayerControllerSlotMsg, isFromPhoneController, isPhoneControllerRole, phoneControllerHelloMsg, phoneControllerIdOf, unbindPlayerControllerSlotMsg } from "./wire";
 
 /** How long a player who disconnects (or a whole table after a host migration) has to come back before being dropped. */
 export const RECONNECT_GRACE_MS = 8_000;
@@ -30,8 +31,9 @@ export type Self = { id: string; key: string; name: string; avatarUrl?: string; 
  * broadcasts its results; everyone (host included) renders from the same
  * "state" and "roll" messages.
  *
- * With role "remote" this is a shaker remote: it never joins as a player or
- * becomes host, and only throws and shakes for the player it's paired with.
+ * With the phone controller role (PHONE_CONTROLLER_ROLE) this is a phone
+ * controller: it never joins as a player or becomes host, and only throws and
+ * shakes for the player whose PlayerControllerSlot holds it.
  */
 export class Room {
   players: Player[] = [];
@@ -132,24 +134,26 @@ export class Room {
   }
 
   /**
-   * Make `remoteId` our shaker remote (replacing any other). `keyHash` is the hash of
-   * the key in its link: on the relay, only a remote presenting that key gets in.
+   * Bind the phone controller `phoneControllerId` to us (replacing any other). `keyHash`
+   * is the hash of the key in its link: on the relay, only a phone controller presenting
+   * that key gets in. In a Discord Activity the player exists first; this binds a slot on it.
    */
-  pair(remoteId: string, keyHash?: string) {
-    if (keyHash) this.transport.registerRemote?.(keyHash);
-    this.request({ t: "pair", remoteId });
+  bindPlayerControllerSlot(phoneControllerId: string, keyHash?: string) {
+    if (keyHash) this.transport.registerPhoneController?.(keyHash);
+    this.request(bindPlayerControllerSlotMsg(phoneControllerId));
   }
 
-  unpair() {
-    this.transport.registerRemote?.(null);
-    this.request({ t: "unpair" });
+  unbindPlayerControllerSlot() {
+    this.transport.registerPhoneController?.(null);
+    this.request(unbindPlayerControllerSlotMsg());
   }
 
-  /** The player whose turn it is, or the shooter's paired remote. */
+  /** The player whose turn it is, or the shooter's phone controller. */
   isShooter(id: string) {
     const shooter = this.game.shooterId;
     if (!shooter) return false;
-    return id === shooter || id === this.players.find((p) => p.id === shooter)?.remoteId;
+    const shooterPlayer = this.players.find((p) => p.id === shooter);
+    return id === shooter || id === (shooterPlayer && phoneControllerIdOf(shooterPlayer));
   }
 
   private request(msg: Msg) {
@@ -192,7 +196,7 @@ export class Room {
       return;
     }
     if (env.to === "host") {
-      if (this.authority) this.broadcast(this.authority.handle(env.from, msg, env.remote === true));
+      if (this.authority) this.broadcast(this.authority.handle(env.from, msg, isFromPhoneController(env)));
       return;
     }
     // Only the host broadcasts state and rolls (transports enforce this too).
@@ -200,9 +204,9 @@ export class Room {
   }
 
   private onHostChange(isHost: boolean) {
-    if (this.role === "remote") {
-      // Transports never make a remote the host; just ask whoever is for the state.
-      this.transport.send({ t: "remote-hello" }, "host");
+    if (isPhoneControllerRole(this.role)) {
+      // Transports never make a phone controller the host; just ask whoever is for the state.
+      this.transport.send(phoneControllerHelloMsg(), "host");
       this.events.emit("role", false);
       return;
     }
@@ -229,11 +233,11 @@ export class Room {
     this.events.emit("role", isHost);
   }
 
-  /** Host only: who is connected right now (players and remotes). Absent players are dropped after the grace period. */
+  /** Host only: who is connected right now (players and phone controllers). Absent players are dropped after the grace period. */
   private onPeers(ids: string[]) {
     if (!this.authority) return;
     const present = new Set(ids);
-    this.broadcast(this.authority.remotesOnline(present));
+    this.broadcast(this.authority.phoneControllersAvailable(present));
     const t = this.now();
     for (const p of this.authority.players) {
       if (p.id === this.self.id || present.has(p.id)) this.missingSince.delete(p.id);

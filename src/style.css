@@ -182,13 +182,13 @@ input {
   text-align: right;
 }
 
-.player .remote-badge {
+.player .phone-controller-badge {
   font-size: 13px;
   opacity: 0.45;
   filter: grayscale(1);
 }
 
-.player .remote-badge.online {
+.player .phone-controller-badge.online {
   opacity: 1;
   filter: none;
 }
@@ -413,7 +413,7 @@ input {
 }
 
 /* Your turn, but the phone is the cup: nothing to grab here. */
-.zone.remote {
+.zone.phone-controller {
   cursor: default;
   min-height: 84px;
 }
@@ -600,18 +600,18 @@ input:focus-visible {
   text-align: center;
 }
 
-/* ---------- shaker remote pairing ---------- */
+/* ---------- the phone-as-controller sheet (📱) ---------- */
 
-#pair {
+#phone-sheet {
   z-index: 3;
 }
 
-.pair-card {
+.phone-sheet-card {
   align-items: center;
   text-align: center;
 }
 
-.pair-card h1 {
+.phone-sheet-card h1 {
   font-size: 22px;
 }
 
@@ -629,7 +629,7 @@ input:focus-visible {
   height: 100%;
 }
 
-.pair-link {
+.phone-sheet-link {
   display: block;
   width: 100%;
   padding: 8px 10px;
@@ -642,24 +642,32 @@ input:focus-visible {
   -webkit-user-select: all;
 }
 
-.pair-row {
+.phone-sheet-row {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
 }
 
-.pair-status {
+/* Keep "New link · Disconnect · Done" on one row on 320 px phones. */
+@media (max-width: 359px) {
+  .phone-sheet-card { padding-inline: 14px; }
+  .phone-sheet-row { gap: 6px; }
+  .phone-sheet-row button.small { padding-inline: 10px; }
+  .phone-sheet-row button.primary { padding-inline: 14px; }
+}
+
+.phone-sheet-status {
   margin: 0;
   color: var(--muted);
 }
 
-.pair-status.ok {
+.phone-sheet-status.ok {
   color: var(--hit);
   font-weight: 700;
 }
 
-.pair-warn {
+.phone-sheet-warn {
   margin: 0;
   font-size: 12px;
   color: var(--gold);

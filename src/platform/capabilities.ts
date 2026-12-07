@@ -22,7 +22,7 @@ export type MotionEnv = {
  * Motion events need the `accelerometer` and `gyroscope` Permissions Policy
  * features. Their default allowlist is 'self', so a cross-origin iframe only
  * gets them if its parent delegates them, and Discord's Activity iframe
- * doesn't. See SHAKER-REMOTE.md §1.
+ * doesn't. See PHONE-CONTROLLER.md §1.
  */
 export function motionVerdict(e: MotionEnv): MotionVerdict {
   if (e.forceOff || !e.hasApi) return "unavailable";

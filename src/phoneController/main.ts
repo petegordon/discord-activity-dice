@@ -1,4 +1,4 @@
-import "./remote.css";
+import "./phoneController.css";
 import { createGame, type GameState } from "../game/sevenElevenDoubles";
 import { CalibrationSheet } from "../input/calibrateUI";
 import { ThrowController } from "../input/controller";
@@ -9,13 +9,15 @@ import type { Player } from "../net/protocol";
 import { RelayTransport } from "../net/relay";
 import { Room } from "../net/room";
 import type { TransportStatus } from "../net/transport";
+import { PHONE_CONTROLLER_ROLE, phoneControllerIdOf, phoneControllerKeyStorageKey } from "../net/wire";
 import { apiBase, debug } from "../platform/env";
 import { hitLabel } from "../ui";
-import { parseRemoteLink } from "./link";
+import { parsePhoneControllerLink } from "./link";
 
 /**
- * The shaker remote: a phone browser tab that shakes and throws for a seat at
- * a table running elsewhere (Discord, a desktop). See SHAKER-REMOTE.md.
+ * The phone-as-controller page: a phone browser tab that shakes and throws for
+ * a player at a table running elsewhere (Discord, a desktop). This tab is the
+ * phone controller. See PHONE-CONTROLLER.md.
  */
 
 /** If the host never answers a throw, give the dice back after this long. */
@@ -27,15 +29,15 @@ const DEFAULT_LANDING_MS = 3_000;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
 function message(title: string, text: string, retry = false) {
-  $("r-msg-title").textContent = title;
-  $("r-msg-text").textContent = text;
-  $("r-retry").hidden = !retry;
-  $("r-message").hidden = false;
+  $("pc-msg-title").textContent = title;
+  $("pc-msg-text").textContent = text;
+  $("pc-retry").hidden = !retry;
+  $("pc-message").hidden = false;
 }
 
 /** The key arrives in the link's fragment; keep it for refreshes, then take it out of the address bar. */
-function remoteKey(room: string, fromLink: string | null): string | null {
-  const storageKey = `dice.remote.${room}`;
+function phoneControllerKey(room: string, fromLink: string | null): string | null {
+  const storageKey = phoneControllerKeyStorageKey(room);
   try {
     if (fromLink) sessionStorage.setItem(storageKey, fromLink);
     else fromLink = sessionStorage.getItem(storageKey);
@@ -47,11 +49,11 @@ function remoteKey(room: string, fromLink: string | null): string | null {
 }
 
 function boot() {
-  const params = parseRemoteLink(location.href);
-  const key = params ? remoteKey(params.room, params.key) : null;
-  $("r-retry").addEventListener("click", () => location.reload());
+  const params = parsePhoneControllerLink(location.href);
+  const key = params ? phoneControllerKey(params.room, params.key) : null;
+  $("pc-retry").addEventListener("click", () => location.reload());
   if (!params || !key) {
-    $("r-start").hidden = true;
+    $("pc-start").hidden = true;
     message("Scan the code at the table", "Open the game, tap 📱, and scan the code with this phone's camera.");
     return;
   }
@@ -72,11 +74,12 @@ function boot() {
   let hintTimer: ReturnType<typeof setTimeout> | undefined;
 
   const hint = (text: string) => {
-    $("r-hint").textContent = text;
+    $("pc-hint").textContent = text;
     clearTimeout(hintTimer);
-    hintTimer = setTimeout(() => ($("r-hint").textContent = ""), 2400);
+    hintTimer = setTimeout(() => ($("pc-hint").textContent = ""), 2400);
   };
-  const me = () => players.find((p) => p.remoteId === selfId);
+  /** The player whose PlayerControllerSlot holds this phone controller. */
+  const me = () => players.find((p) => phoneControllerIdOf(p) === selfId);
   const byId = (id: string | null) => players.find((p) => p.id === id);
   const myTurn = () => {
     const mine = me();
@@ -101,10 +104,10 @@ function boot() {
     onMotionState: () => render(),
   });
   const calibration = new CalibrationSheet(controller, hint);
-  $("r-cal").addEventListener("click", () => calibration.open());
+  $("pc-cal").addEventListener("click", () => calibration.open());
 
   function renderMe(p: Player | undefined) {
-    const box = $("r-me");
+    const box = $("pc-me");
     box.replaceChildren();
     if (!p) return;
     box.style.setProperty("--pc", p.color);
@@ -127,7 +130,7 @@ function boot() {
   }
 
   function renderScores() {
-    const list = $("r-scores");
+    const list = $("pc-scores");
     list.replaceChildren(
       ...(shown.phase === "lobby" ? [] : shown.turnOrder)
         .map((id) => byId(id))
@@ -153,10 +156,10 @@ function boot() {
     if (unlinked || (gotState && !mine)) {
       message("This link isn't active", "Tap 📱 at the table and scan the new code. This page will pick it up if the link comes back.");
     } else {
-      $("r-message").hidden = true;
+      $("pc-message").hidden = true;
     }
 
-    $("r-cal").hidden = !(controller?.motion === "active" || controller?.motion === "needs-permission");
+    $("pc-cal").hidden = !(controller?.motion === "active" || controller?.motion === "needs-permission");
     const turn = myTurn();
     controller?.setEnabled(turn);
     if (turn && !wasMyTurn && "vibrate" in navigator) navigator.vibrate([40, 60, 40]);
@@ -168,7 +171,7 @@ function boot() {
     zone.classList.toggle("mine", turn);
     zone.classList.toggle("waiting", !turn);
     if (mine) zone.style.setProperty("--pc", mine.color);
-    const banner = $("r-banner");
+    const banner = $("pc-banner");
     banner.replaceChildren();
 
     if (!gotState) {
@@ -200,16 +203,16 @@ function boot() {
   }
 
   function showCallout(main: string, sub: string, tone: "hit" | "miss") {
-    const c = $("r-callout");
+    const c = $("pc-callout");
     c.querySelector(".callout-main")!.textContent = main;
     c.querySelector(".callout-sub")!.textContent = sub;
-    c.className = `r-callout ${tone}`;
+    c.className = `pc-callout ${tone}`;
     void c.offsetWidth; // restart the animation
     c.classList.add("show");
   }
 
   function status(s: TransportStatus) {
-    const conn = $("r-conn");
+    const conn = $("pc-conn");
     conn.classList.toggle("ok", s.kind === "connected");
     conn.textContent = s.kind === "connected" ? "Connected" : s.kind === "failed" ? "Offline" : s.kind === "reconnecting" ? "Reconnecting…" : s.kind === "unlinked" ? "Not linked" : "Connecting…";
     if (s.kind === "unlinked" || s.kind === "connected") {
@@ -235,16 +238,16 @@ function boot() {
     selfId = await playerIdFromKey(key!);
     const transport =
       params!.transport === "relay"
-        ? new RelayTransport(params!.room, selfId, key!, apiBase, { role: "remote" })
-        : new PeerJsTransport(params!.room, selfId, key!, await peerOptions(), "remote");
+        ? new RelayTransport(params!.room, selfId, key!, apiBase, { role: PHONE_CONTROLLER_ROLE })
+        : new PeerJsTransport(params!.room, selfId, key!, await peerOptions(), PHONE_CONTROLLER_ROLE);
     const r = new Room(
       transport,
-      { id: selfId, key: key!, name: "remote" },
+      { id: selfId, key: key!, name: "phone controller" }, // a phone controller never says hello as a player, so this name is never sent
       () => {
-        throw new Error("Remotes never plan rolls");
+        throw new Error("Phone controllers never plan rolls");
       },
       Date.now,
-      "remote",
+      PHONE_CONTROLLER_ROLE,
     );
     room = r;
     r.on("status", status);
@@ -296,10 +299,10 @@ function boot() {
   }
 
   (window as { __diceLoaded?: () => void }).__diceLoaded?.(); // see public/boot-guard.js
-  $("r-connect").addEventListener("click", () => {
+  $("pc-connect").addEventListener("click", () => {
     // iOS only grants motion from inside a tap, so ask before anything async.
     if (controller?.motion === "needs-permission") void controller.requestMotionPermission();
-    $("r-start").hidden = true;
+    $("pc-start").hidden = true;
     void keepAwake();
     render();
     void connect();

@@ -5,6 +5,7 @@ import type { Envelope, Msg, Target } from "../src/net/protocol";
 import { RelayTransport } from "../src/net/relay";
 import { RECONNECT_GRACE_MS, Room } from "../src/net/room";
 import { Emitter, type Transport, type TransportEvents } from "../src/net/transport";
+import { peersMsg } from "../src/net/wire";
 
 class FakeTransport implements Transport {
   readonly kind = "relay";
@@ -197,7 +198,7 @@ describe("relay rooms run by the server", () => {
     Sock.last.readyState = 1;
     Sock.last.onopen?.();
     expect(Sock.last.sent.map((d) => JSON.parse(d))).toEqual([{ to: "server", msg: { t: "join", ht: "tok" } }]);
-    Sock.last.onmessage?.({ data: JSON.stringify({ type: "peers", server: true, ids: ["a", "b"], remotes: [] }) });
+    Sock.last.onmessage?.({ data: JSON.stringify(peersMsg(["a", "b"], [])) });
     await connected;
     expect(relay.isHost).toBe(false);
     expect(relay.serverHosted).toBe(true);

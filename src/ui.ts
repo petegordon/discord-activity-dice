@@ -1,6 +1,7 @@
 import { TARGET_OPTIONS } from "./game/rules";
 import type { GameState, RollRecord } from "./game/sevenElevenDoubles";
 import type { Player } from "./net/protocol";
+import { phoneControllerAvailableOf, phoneControllerIdOf } from "./net/wire";
 import type { TransportStatus } from "./net/transport";
 // Registers <uf-signin>, the shared House Tandem sign-in button (index.html uses it).
 import "@usersfirst/identity/elements/uf-signin";
@@ -30,12 +31,14 @@ export type UIHandlers = {
   enableMotion: () => void;
   toggleMute: () => boolean;
   copyInvite: () => Promise<void>;
-  /** Open the shaker-remote sheet (📱). */
-  openRemote: () => void;
+  /** Open the phone-as-controller sheet (📱). */
+  openPhoneSheet: () => void;
   /** Open the throw calibration (🎯). */
   calibrate: () => void;
-  remoteNewLink: () => void;
-  remoteUnpair: () => void;
+  /** Make a new phone link; the old one stops working. */
+  newPhoneLink: () => void;
+  /** Unbind our phone controller. */
+  disconnectPhone: () => void;
   /** Standalone web: sign in with Discord through House Tandem / sign out. */
   signIn: () => void;
   signOut: () => void;
@@ -44,17 +47,19 @@ export type UIHandlers = {
 /** The lobby's account line on the standalone web version. */
 export type AccountView = { signedIn: false } | { signedIn: true; name: string; avatar?: string };
 
-/** The pairing sheet's contents. See SHAKER-REMOTE.md §2.1. */
-export type PairView = {
+/** The phone-as-controller sheet's contents. See PHONE-CONTROLLER.md §2.1. */
+export type PhoneSheetView = {
   link: string;
   qrSvg: string;
   why: string;
-  paired: boolean;
-  online: boolean;
+  /** The host shows our PlayerControllerSlot with this sheet's phone controller. */
+  bound: boolean;
+  /** That phone controller is Available: its page is open and connected. */
+  available: boolean;
 };
 
 /** How the cup zone looks on your turn when your phone is the dice cup. */
-export type RemoteZone = { online: boolean; why: string };
+export type PhoneControllerZone = { available: boolean; why: string };
 
 export function hitLabel(r: RollRecord): string {
   switch (r.hit) {
@@ -99,15 +104,15 @@ export class UI {
       }
       setTimeout(() => (btn.textContent = "Copy invite"), 1600);
     });
-    $("remote-btn").addEventListener("click", () => handlers.openRemote());
+    $("phone-controller-btn").addEventListener("click", () => handlers.openPhoneSheet());
     $("calibrate-btn").addEventListener("click", () => handlers.calibrate());
-    $("use-phone").addEventListener("click", () => handlers.openRemote());
-    $("lobby-phone").addEventListener("click", () => handlers.openRemote());
-    $("pair-new").addEventListener("click", () => handlers.remoteNewLink());
-    $("pair-unpair").addEventListener("click", () => handlers.remoteUnpair());
-    $("pair-close").addEventListener("click", () => this.hidePair());
-    $("pair").addEventListener("click", (e) => e.target === $("pair") && this.hidePair());
-    $("pair-copy").addEventListener("click", () => this.copyPairLink());
+    $("use-phone").addEventListener("click", () => handlers.openPhoneSheet());
+    $("lobby-phone").addEventListener("click", () => handlers.openPhoneSheet());
+    $("phone-sheet-new").addEventListener("click", () => handlers.newPhoneLink());
+    $("phone-sheet-disconnect").addEventListener("click", () => handlers.disconnectPhone());
+    $("phone-sheet-close").addEventListener("click", () => this.hidePhoneSheet());
+    $("phone-sheet").addEventListener("click", (e) => e.target === $("phone-sheet") && this.hidePhoneSheet());
+    $("phone-sheet-copy").addEventListener("click", () => this.copyPhoneLink());
     // <uf-signin> (the shared House Tandem button) says which sign-in was picked; Discord is the only one here.
     $("ht-signin").addEventListener("uf-signin", () => handlers.signIn());
     $("ht-signout").addEventListener("click", () => handlers.signOut());
@@ -199,9 +204,10 @@ export class UI {
           const li = el("li", { className: "player" + (p.id === game.shooterId && game.phase === "awaitingThrow" ? " shooter" : "") });
           li.style.setProperty("--pc", p.color);
           li.append(avatar(p), el("span", { className: "name", text: p.id === selfId ? `${p.name} (you)` : p.name }));
-          if (p.remoteId) {
-            const badge = el("span", { className: "remote-badge" + (p.remoteOnline ? " online" : ""), text: "📱" });
-            badge.title = p.remoteOnline ? "Rolling with their phone" : "Phone remote offline";
+          if (phoneControllerIdOf(p)) {
+            const available = phoneControllerAvailableOf(p);
+            const badge = el("span", { className: "phone-controller-badge" + (available ? " online" : ""), text: "📱" });
+            badge.title = available ? "Phone controller connected" : "Phone controller not connected";
             li.append(badge);
           }
           if (game.phase !== "lobby") li.append(el("span", { className: "score", text: String(game.scores[p.id] ?? 0) }));
@@ -257,23 +263,23 @@ export class UI {
   /** The cup zone: yours to shake, or showing whose turn it is. */
   setZone(
     state: "mine" | "rolling" | "settling" | "waiting" | "hidden",
-    opts: { color?: string; motion?: boolean; shooterName?: string; remote?: RemoteZone } = {},
+    opts: { color?: string; motion?: boolean; shooterName?: string; phoneController?: PhoneControllerZone } = {},
   ) {
     const zone = this.zone;
-    const remote = state === "mine" ? opts.remote : undefined;
+    const phone = state === "mine" ? opts.phoneController : undefined;
     zone.hidden = state === "hidden";
     zone.classList.toggle("mine", state === "mine");
-    zone.classList.toggle("remote", !!remote);
+    zone.classList.toggle("phone-controller", !!phone);
     zone.classList.toggle("waiting", state !== "mine");
-    $("use-phone").hidden = !remote || remote.online;
+    $("use-phone").hidden = !phone || phone.available;
     if (opts.color) zone.style.setProperty("--pc", opts.color);
     const title = zone.querySelector(".zone-title")!;
     const sub = zone.querySelector(".zone-sub")!;
-    if (remote) {
+    if (phone) {
       // No motion here: the phone is the dice cup, with Quick roll as the fallback.
-      title.textContent = remote.online ? "SHAKE YOUR PHONE" : "YOUR ROLL";
-      sub.textContent = remote.online ? "Shake it, then flick it or let go to throw" : remote.why;
-      zone.setAttribute("aria-label", remote.online ? "Shake your phone to roll" : "Your roll");
+      title.textContent = phone.available ? "SHAKE YOUR PHONE" : "YOUR ROLL";
+      sub.textContent = phone.available ? "Shake it, then flick it or let go to throw" : phone.why;
+      zone.setAttribute("aria-label", phone.available ? "Shake your phone to roll" : "Your roll");
     } else if (state === "mine") {
       title.textContent = "HOLD & SHAKE";
       sub.textContent = opts.motion ? "Shake your phone, then flick it or let go to throw" : "Hold here, wiggle, then flick upward to throw";
@@ -300,8 +306,8 @@ export class UI {
     $("enable-motion").hidden = !show;
   }
 
-  showRemoteButton(show: boolean) {
-    $("remote-btn").hidden = !show;
+  showPhoneControllerButton(show: boolean) {
+    $("phone-controller-btn").hidden = !show;
   }
 
   /** 🎯 only where this device's motion works (or can after a tap). */
@@ -309,39 +315,39 @@ export class UI {
     $("calibrate-btn").hidden = !show;
   }
 
-  /** Offer pairing up front in the lobby where there's no motion. */
+  /** Offer phone as controller up front in the lobby where there's no motion. */
   showLobbyPhone(show: boolean) {
     $("lobby-phone").hidden = !show;
   }
 
-  get pairOpen() {
-    return !$("pair").hidden;
+  get phoneSheetOpen() {
+    return !$("phone-sheet").hidden;
   }
 
-  showPair(v: PairView) {
-    $("pair-why").textContent = v.why;
+  showPhoneSheet(v: PhoneSheetView) {
+    $("phone-sheet-why").textContent = v.why;
     // uqr renders a plain <svg> of rects from our own link; nothing user-supplied.
-    $("pair-qr").innerHTML = v.qrSvg;
-    $("pair-link").textContent = v.link;
-    $("pair-unpair").hidden = !v.paired;
-    const status = $("pair-status");
-    status.textContent = v.online ? "✅ Phone connected. Shake it on your turn!" : "Waiting for your phone… Scan the code with its camera.";
-    status.classList.toggle("ok", v.online);
-    $("pair").hidden = false;
+    $("phone-sheet-qr").innerHTML = v.qrSvg;
+    $("phone-sheet-link").textContent = v.link;
+    $("phone-sheet-disconnect").hidden = !v.bound;
+    const status = $("phone-sheet-status");
+    status.textContent = v.available ? "✅ Phone controller connected. Shake it on your turn!" : "Waiting for your phone… Scan the code with its camera.";
+    status.classList.toggle("ok", v.available);
+    $("phone-sheet").hidden = false;
   }
 
-  openPair() {
-    $("pair").hidden = false;
+  openPhoneSheet() {
+    $("phone-sheet").hidden = false;
   }
 
-  hidePair() {
-    $("pair").hidden = true;
+  hidePhoneSheet() {
+    $("phone-sheet").hidden = true;
   }
 
   /** The clipboard is blocked in the Discord iframe; fall back to selecting the link for a manual copy. */
-  private async copyPairLink() {
-    const link = $("pair-link");
-    const btn = $("pair-copy");
+  private async copyPhoneLink() {
+    const link = $("phone-sheet-link");
+    const btn = $("phone-sheet-copy");
     try {
       await navigator.clipboard.writeText(link.textContent ?? "");
       btn.textContent = "Copied!";

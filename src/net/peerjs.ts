@@ -2,6 +2,7 @@ import Peer, { type DataConnection, type PeerError, type PeerOptions } from "pee
 import { verifyPlayerKey } from "./identityKey";
 import { CLIENT_BROADCASTS, isEnvelope, type Envelope, type Msg, type Role, type Target } from "./protocol";
 import { Emitter, type Transport, type TransportEvents } from "./transport";
+import { isPhoneControllerRole, stampSender } from "./wire";
 
 const HEARTBEAT_MS = 3_000;
 const DEAD_AFTER_MS = 10_000;
@@ -30,7 +31,7 @@ type JoinResult = "joined" | "no-host" | "timeout";
  * The host registers the well-known id `dice-<room>-host`; everyone else
  * connects to it. When the host disappears, players try to claim the id in
  * join order (see `successionDelay`), and the rest reconnect to the winner.
- * A shaker remote (role "remote") never claims host; it only joins.
+ * A phone controller (PHONE_CONTROLLER_ROLE) never claims host; it only joins.
  */
 export class PeerJsTransport implements Transport {
   readonly kind = "peerjs";
@@ -67,8 +68,8 @@ export class PeerJsTransport implements Transport {
   async connect() {
     this.events.emit("status", { kind: "connecting" });
     this.heartbeat = setInterval(() => this.beat(), HEARTBEAT_MS);
-    // A remote may well be opened before the table, so it waits as long as a migration would.
-    await this.establish(this.role === "remote" ? Date.now() + MIGRATION_DEADLINE_MS : null);
+    // A phone controller may well be opened before the table, so it waits as long as a migration would.
+    await this.establish(isPhoneControllerRole(this.role) ? Date.now() + MIGRATION_DEADLINE_MS : null);
   }
 
   /**
@@ -222,7 +223,7 @@ export class PeerJsTransport implements Transport {
   private acceptConnection(conn: DataConnection) {
     const meta = conn.metadata as { playerId?: unknown; key?: unknown; role?: unknown } | undefined;
     const playerId = meta?.playerId;
-    const remote = meta?.role === "remote";
+    const fromPhoneController = isPhoneControllerRole(meta?.role);
     let verified = false;
     const ready = typeof playerId === "string" && playerId !== this.selfId ? verifyPlayerKey(playerId, meta?.key) : Promise.resolve(false);
     void ready.then((ok) => {
@@ -237,7 +238,7 @@ export class PeerJsTransport implements Transport {
       if (!isEnvelope(data)) return;
       const id = playerId as string;
       // Never trust the sender's claimed identity or role.
-      const env: Envelope = { ...data, from: id, remote };
+      const env: Envelope = stampSender({ ...data, from: id }, fromPhoneController);
       if (env.to === "all") {
         if (!CLIENT_BROADCASTS.has(env.msg.t)) return;
         const now = Date.now();

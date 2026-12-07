@@ -5,6 +5,7 @@ import type { Msg } from "../src/net/protocol";
 import { loginIdOf } from "../worker/src/peers";
 import { readRoomTicket, roomTicket, TICKET_TTL_MS } from "../worker/src/roomTicket";
 import { MIN_PLAYTIME_GAP_MS, RECONNECT_GRACE_MS, TableServer, type Conn, type HouseTandem, type Saved } from "../worker/src/table";
+import { bindPlayerControllerSlotMsg, PHONE_CONTROLLER_ROLE, phoneControllerHelloMsg } from "../src/net/wire";
 
 const throwMsg = (source: "button" | "motion" = "button"): Msg => ({ t: "throw", input: { dir: [0, 1], speed: 0.5, spin: 0.5, source } });
 
@@ -99,13 +100,13 @@ describe("TableServer (the relay room is the host)", () => {
     expect(records[0].delta).toMatchObject({ add: { rolls: 1 }, or: { doubles: 1 } });
   });
 
-  it("a shaker remote throws for its paired player and counts as a phone roll", async () => {
+  it("a phone controller throws for its bound player and counts as a phone roll", async () => {
     const { table, records, settle } = setup([[1, 2]]);
     table.connected([A]);
     table.handle(A, hello("Ann"), false);
-    table.handle(A, { t: "pair", remoteId: "0123456789abcdef" }, false);
+    table.handle(A, bindPlayerControllerSlotMsg("0123456789abcdef"), false);
     table.handle(A, { t: "start", target: 10 }, false);
-    table.handle({ id: "0123456789abcdef", role: "remote" }, throwMsg("motion"), true);
+    table.handle({ id: "0123456789abcdef", role: PHONE_CONTROLLER_ROLE }, throwMsg("motion"), true);
     await settle();
     expect(records[0]).toMatchObject({ userId: "11", loginId: 5, delta: { add: { rolls: 1, shakerRolls: 1 } } });
   });
@@ -288,12 +289,12 @@ describe("time in game (housetandem-web #37)", () => {
     expect(plays.filter((p) => p.userId === "11")).toHaveLength(2);
   });
 
-  it("ignores guests, remotes, junk and missing deltas", async () => {
+  it("ignores guests, phone controllers, junk and missing deltas", async () => {
     const { table, plays, settle } = setup();
     table.connected([A, B]);
     table.handle(B, playtime(60), false); // guest
-    table.handle({ id: "r", role: "remote", userId: "11" }, playtime(60), true); // a remote, even one claiming an account
-    table.handle(A, playtime(60), true); // flagged as a remote by the relay
+    table.handle({ id: "r", role: PHONE_CONTROLLER_ROLE, userId: "11" }, playtime(60), true); // a phone controller, even one claiming an account
+    table.handle(A, playtime(60), true); // flagged as a phone controller by the relay
     for (const s of [0, 0.5, -10, Number.NaN, "60x", null, undefined]) table.handle(A, playtime(s), false);
     await settle();
     expect(plays).toEqual([]);
@@ -327,8 +328,8 @@ describe("time in game (housetandem-web #37)", () => {
   });
 });
 
-describe("a remote asking for the table", () => {
-  const R: Conn = { id: "r", role: "remote" };
+describe("a phone controller asking for the table", () => {
+  const R: Conn = { id: "r", role: PHONE_CONTROLLER_ROLE };
 
   it("is answered alone: nothing is broadcast or saved, however often it asks", () => {
     const now = { t: 1_000 };
@@ -345,7 +346,7 @@ describe("a remote asking for the table", () => {
     table.connected([A, R]);
     table.handle(A, hello("Ann"), false);
     const before = { all: all.length, saves };
-    for (let i = 0; i < 200; i++) table.handle(R, { t: "remote-hello" }, true);
+    for (let i = 0; i < 200; i++) table.handle(R, phoneControllerHelloMsg(), true);
     expect(all.length).toBe(before.all);
     expect(saves).toBe(before.saves);
     expect(direct).toHaveLength(200);

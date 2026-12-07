@@ -37,7 +37,7 @@ button {
   display: none !important;
 }
 
-.remote {
+.phone-controller {
   position: fixed;
   inset: 0;
   display: flex;
@@ -49,14 +49,14 @@ button {
   overflow: hidden;
 }
 
-.r-top {
+.pc-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
 
-.r-me {
+.pc-me {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -64,7 +64,7 @@ button {
   font-weight: 700;
 }
 
-.r-me .avatar {
+.pc-me .avatar {
   flex: none;
   width: 32px;
   height: 32px;
@@ -76,19 +76,19 @@ button {
   font-size: 15px;
 }
 
-.r-me .name {
+.pc-me .name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.r-top-right {
+.pc-top-right {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.r-cal {
+.pc-cal {
   border: 1px solid var(--line);
   background: rgba(255, 255, 255, 0.08);
   border-radius: 999px;
@@ -97,7 +97,7 @@ button {
   cursor: pointer;
 }
 
-.r-conn {
+.pc-conn {
   flex: none;
   font-size: 12px;
   padding: 4px 10px;
@@ -106,12 +106,12 @@ button {
   color: #ffe2a8;
 }
 
-.r-conn.ok {
+.pc-conn.ok {
   background: rgba(126, 224, 129, 0.15);
   color: var(--hit);
 }
 
-.r-main {
+.pc-main {
   flex: 1;
   min-height: 0;
   position: relative;
@@ -120,18 +120,18 @@ button {
   gap: 12px;
 }
 
-.r-banner {
+.pc-banner {
   text-align: center;
   color: var(--muted);
   font-size: 14px;
   min-height: 1.4em;
 }
 
-.r-banner b {
+.pc-banner b {
   color: var(--text);
 }
 
-.r-cup {
+.pc-cup {
   flex: 1;
   border-radius: 28px;
   border: 2px dashed rgba(255, 255, 255, 0.28);
@@ -146,36 +146,36 @@ button {
   transition: background 0.15s, border-color 0.15s, transform 0.1s;
 }
 
-.r-cup .zone-title {
+.pc-cup .zone-title {
   font-size: 28px;
   font-weight: 900;
   letter-spacing: 0.03em;
 }
 
-.r-cup .zone-sub {
+.pc-cup .zone-sub {
   margin-top: 6px;
   color: var(--muted);
 }
 
-.r-cup.mine {
+.pc-cup.mine {
   border-style: solid;
   border-color: var(--pc, var(--gold));
   box-shadow: 0 0 0 6px color-mix(in srgb, var(--pc, var(--gold)) 25%, transparent);
   cursor: grab;
 }
 
-.r-cup.mine::before {
+.pc-cup.mine::before {
   content: "🎲🎲";
   font-size: 56px;
   margin-bottom: 8px;
 }
 
-.r-cup.holding {
+.pc-cup.holding {
   background: color-mix(in srgb, var(--pc, var(--gold)) 30%, var(--panel-solid));
   transform: scale(0.985);
 }
 
-.r-cup.holding::before {
+.pc-cup.holding::before {
   animation: rattle 0.12s linear infinite alternate;
 }
 
@@ -184,13 +184,13 @@ button {
   to { transform: rotate(8deg) translateX(4px); }
 }
 
-.r-cup.waiting .zone-title {
+.pc-cup.waiting .zone-title {
   font-size: 22px;
   font-weight: 700;
 }
 
 /* In the top part of the cup, clear of the cup's own text in the middle. */
-.r-callout {
+.pc-callout {
   position: absolute;
   inset: 12% 0 auto;
   text-align: center;
@@ -198,31 +198,31 @@ button {
   opacity: 0;
 }
 
-.r-callout.show {
+.pc-callout.show {
   animation: pop 2.4s cubic-bezier(0.2, 1.4, 0.4, 1) forwards;
 }
 
-.r-callout .callout-main {
+.pc-callout .callout-main {
   font-size: clamp(40px, 13vw, 72px);
   font-weight: 900;
   text-shadow: 0 4px 24px rgba(0, 0, 0, 0.7);
 }
 
-.r-callout .callout-sub {
+.pc-callout .callout-sub {
   font-size: 20px;
   font-weight: 700;
   text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8);
 }
 
-.r-callout.hit .callout-main {
+.pc-callout.hit .callout-main {
   color: var(--gold);
 }
 
-.r-callout.hit .callout-sub {
+.pc-callout.hit .callout-sub {
   color: var(--hit);
 }
 
-.r-callout.miss .callout-sub {
+.pc-callout.miss .callout-sub {
   color: var(--miss);
 }
 
@@ -233,14 +233,14 @@ button {
   100% { opacity: 0; transform: scale(1.04); }
 }
 
-.r-hint {
+.pc-hint {
   min-height: 1.3em;
   text-align: center;
   color: var(--gold);
   font-size: 14px;
 }
 
-.r-scores {
+.pc-scores {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -250,7 +250,7 @@ button {
   gap: 6px;
 }
 
-.r-scores li {
+.pc-scores li {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -261,22 +261,22 @@ button {
   font-size: 14px;
 }
 
-.r-scores li.shooter {
+.pc-scores li.shooter {
   border-color: var(--pc);
 }
 
-.r-scores .swatch {
+.pc-scores .swatch {
   width: 10px;
   height: 10px;
   border-radius: 3px;
   background: var(--pc);
 }
 
-.r-scores b {
+.pc-scores b {
   color: var(--gold);
 }
 
-.r-layer {
+.pc-layer {
   position: absolute;
   inset: 0;
   display: grid;
@@ -285,7 +285,7 @@ button {
   background: rgba(5, 10, 7, 0.85);
 }
 
-.r-card {
+.pc-card {
   width: min(380px, 100%);
   background: var(--panel-solid);
   border: 1px solid var(--line);
@@ -297,21 +297,21 @@ button {
   text-align: center;
 }
 
-.r-card h1 {
+.pc-card h1 {
   margin: 0;
   font-size: 24px;
 }
 
-.r-card p {
+.pc-card p {
   margin: 0;
   color: var(--muted);
 }
 
-.r-big {
+.pc-big {
   font-size: 48px;
 }
 
-.r-small {
+.pc-small {
   font-size: 13px;
 }
 
@@ -327,13 +327,13 @@ button.primary {
 }
 
 button:focus-visible,
-.r-cup:focus-visible {
+.pc-cup:focus-visible {
   outline: 3px solid var(--gold);
   outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .r-cup.holding::before {
+  .pc-cup.holding::before {
     animation: none;
   }
 }

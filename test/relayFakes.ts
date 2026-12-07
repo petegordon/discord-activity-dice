@@ -1,4 +1,5 @@
 import { vi } from "vitest";
+import { isPhoneControllerRole, RELAY_ROLE_PARAM, type Role } from "../src/net/wire";
 
 /**
  * Stand-ins for the Workers runtime, enough to run the relay room's Durable
@@ -29,7 +30,7 @@ export class FakeSocket {
     this.closed = { code, reason };
   }
   /** Everything the room sent this socket, parsed. */
-  get got(): { type: string; ids?: string[]; remotes?: string[]; accounts?: Record<string, string>; env?: { from: string; msg: { t: string } & Record<string, unknown> } }[] {
+  get got(): { type: string; ids?: string[]; accounts?: Record<string, string>; env?: { from: string; msg: { t: string } & Record<string, unknown> } }[] {
     return this.sent.map((d) => JSON.parse(d));
   }
 }
@@ -104,9 +105,9 @@ type RoomLike = {
 export function driver(room: RoomLike, ctx: ReturnType<typeof fakeCtx>, roomName = "ROOM") {
   return {
     /** Open a socket; returns the room's end of it, or the refusal's status. */
-    async connect(id: string, role: "player" | "remote" = "player", headers: Record<string, string> = {}): Promise<FakeSocket | number> {
+    async connect(id: string, role: Role = "player", headers: Record<string, string> = {}): Promise<FakeSocket | number> {
       const before = ctx.sockets.length;
-      const res = (await room.fetch(new Request(`https://x/api/relay/${roomName}?id=${id}${role === "remote" ? "&role=remote" : ""}`, { headers }))) as FakeResponse;
+      const res = (await room.fetch(new Request(`https://x/api/relay/${roomName}?id=${id}${isPhoneControllerRole(role) ? `&${RELAY_ROLE_PARAM}=${role}` : ""}`, { headers }))) as FakeResponse;
       return res.status === 101 && ctx.sockets.length > before ? ctx.sockets.at(-1)! : res.status;
     },
     say: (ws: FakeSocket, body: unknown) => room.webSocketMessage(ws as never, typeof body === "string" ? body : JSON.stringify(body)),

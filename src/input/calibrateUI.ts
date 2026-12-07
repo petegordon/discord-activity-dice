@@ -20,7 +20,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
 /**
  * The optional "Calibrate your throw" sheet: shake once, throw straight at the
  * table three times, and the controller adapts to that (calibration.ts).
- * Builds its own DOM so both the table and the phone remote can use it.
+ * Builds its own DOM so both the table and the phone-as-controller page can use it.
  */
 export class CalibrationSheet {
   private layer = el("section", "cal-layer");

@@ -318,30 +318,30 @@ const game = (page) => page.evaluate(() => window.dice.room.game);
   await table.waitForTimeout(400);
   const stopTable = await record(table, "table", { w: 1920, h: 1200 });
   await table.waitForTimeout(1500);
-  mark("pair-open");
+  mark("phone-sheet-open");
   await table.click("#lobby-phone");
-  await table.waitForSelector("#pair:not([hidden]) #pair-qr svg");
-  const link = (await table.textContent("#pair-link")).trim();
+  await table.waitForSelector("#phone-sheet:not([hidden]) #phone-sheet-qr svg");
+  const link = (await table.textContent("#phone-sheet-link")).trim();
   await table.waitForTimeout(2500);
 
-  const remote = await phone(null);
-  await remote.goto(link.replace("https://dice.housetandem.com", base));
-  await remote.waitForSelector("#r-connect");
-  const stopPhone = await record(remote, "phone", { w: 780, h: 1688 });
-  await remote.waitForTimeout(1200);
+  const phonePage = await phone(null);
+  await phonePage.goto(link.replace("https://dice.housetandem.com", base));
+  await phonePage.waitForSelector("#pc-connect");
+  const stopPhone = await record(phonePage, "phone", { w: 780, h: 1688 });
+  await phonePage.waitForTimeout(1200);
   mark("connect");
-  await remote.click("#r-connect");
+  await phonePage.click("#pc-connect");
   const alexId = await table.evaluate(() => window.dice.self.id);
   await table.waitForFunction(
-    (id) => window.dice.room.players.find((p) => p.id === id)?.remoteOnline,
+    (id) => window.dice.room.players.find((p) => p.id === id)?.remoteOnline, // the wire name for "phone controller Available" (src/net/wire.ts)
     alexId,
     { polling: 100, timeout: 30_000 },
   );
-  mark("paired");
-  await table.waitForSelector("#pair", { state: "hidden" });
+  mark("phone-controller-connected");
+  await table.waitForSelector("#phone-sheet", { state: "hidden" });
   await table.waitForTimeout(1200);
   await table.selectOption("#target", "5");
-  mark("remote-start");
+  mark("phone-controller-start");
   await table.click("#start");
 
   for (let i = 0; i < 4; i++) {
@@ -352,10 +352,10 @@ const game = (page) => page.evaluate(() => window.dice.room.game);
       null,
       { timeout: 20_000, ...poll },
     );
-    await remote.waitForSelector("#zone.mine", { timeout: 15_000 });
-    await remote.waitForTimeout(700);
+    await phonePage.waitForSelector("#zone.mine", { timeout: 15_000 });
+    await phonePage.waitForTimeout(700);
     const prev = (await game(table)).history[0]?.rollId ?? null;
-    await shakeAndFlick(remote, "Alex");
+    await shakeAndFlick(phonePage, "Alex");
     await table.waitForFunction(
       (pr) =>
         (window.dice.room.game.history[0]?.rollId ?? null) !== pr &&
@@ -364,14 +364,14 @@ const game = (page) => page.evaluate(() => window.dice.room.game);
       { timeout: 20_000, ...poll },
     );
     const last = (await game(table)).history[0];
-    mark("remote-landed", { hit: last.hit ?? null, faces: last.faces });
+    mark("phone-controller-landed", { hit: last.hit ?? null, faces: last.faces });
     await table.waitForTimeout(1800);
     if ((await game(table)).phase === "matchOver") break;
   }
   await stopTable();
   await stopPhone();
   await ctx.close();
-  await remote.context().close();
+  await phonePage.context().close();
 }
 
 await browser.close();

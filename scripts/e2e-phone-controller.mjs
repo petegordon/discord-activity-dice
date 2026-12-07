@@ -1,11 +1,15 @@
-// End-to-end test for the shaker remote (SHAKER-REMOTE.md).
-// Usage: node scripts/e2e-remote.mjs [baseUrl] [relay|peerjs]
+// End-to-end test for phone as controller (PHONE-CONTROLLER.md).
+// Usage: node scripts/e2e-phone-controller.mjs [baseUrl] [relay|peerjs]
 // Expects `npm run preview` (wrangler dev) to be serving baseUrl.
 //
-// 1. A remote opened before anyone is at the table must not become host.
-// 2. Alice (desktop, no motion) pairs a phone; the phone throws for her with
-//    synthetic DeviceMotion shakes and flicks, while Bob uses Quick roll.
-// 3. "New link" on the table makes the old phone link stop working.
+// 1. A phone controller opened before anyone is at the table must not become host.
+// 2. Bob (desktop, no motion) connects a phone; the phone throws for him with
+//    synthetic DeviceMotion shakes and flicks, while Alice uses Quick roll.
+// 3. The host leaves; Bob takes over and his phone keeps working.
+// 4. "New link" on the table makes the old phone link stop working.
+//
+// The page's address (/remote?room=…&t=…#k=…) and the player field read below
+// (remoteOnline) are wire names that stay: see src/net/wire.ts.
 import { chromium } from "playwright-core";
 import { randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
@@ -73,7 +77,7 @@ async function phone(url, label) {
   const page = await ctx.newPage();
   watch(page, label);
   await page.goto(url);
-  await page.click("#r-connect");
+  await page.click("#pc-connect");
   return page;
 }
 
@@ -106,38 +110,39 @@ const selfId = (page) => page.evaluate(() => window.dice.self.id);
 const game = (page) => page.evaluate(() => window.dice.room.game);
 
 try {
-  // ---- 1. A remote that shows up first never becomes host ----
+  // ---- 1. A phone controller that shows up first never becomes host ----
   const early = await phone(`${base}/remote?room=${room}&t=${transport}&debug#k=${randomBytes(16).toString("hex")}`, "early-phone");
   await early.waitForTimeout(1500);
   const alice = await table("Alice");
   await alice.waitForFunction(() => window.dice.room.isHost, null, { timeout: 30_000, ...poll });
-  await early.waitForSelector("#r-message:not([hidden])", { timeout: 15_000 });
-  console.log("unpaired remote first: table is host, remote says:", await early.textContent("#r-msg-title"));
+  await early.waitForSelector("#pc-message:not([hidden])", { timeout: 15_000 });
+  console.log("unbound phone controller first: table is host, phone says:", await early.textContent("#pc-msg-title"));
   await early.context().close();
 
-  // ---- 2. Bob (not the host) pairs a phone from the lobby and plays with it ----
+  // ---- 2. Bob (not the host) connects a phone from the lobby and plays with it ----
   const bob = await table("Bob");
   await alice.waitForFunction(() => window.dice.room.players.length === 2, null, { timeout: 30_000, ...poll });
   await bob.click("#lobby-phone");
-  await bob.waitForSelector("#pair:not([hidden]) #pair-qr svg", { timeout: 5_000 });
-  const link = (await bob.textContent("#pair-link")).trim();
+  await bob.waitForSelector("#phone-sheet:not([hidden]) #phone-sheet-qr svg", { timeout: 5_000 });
+  const link = (await bob.textContent("#phone-sheet-link")).trim();
   if (!link.includes("/remote?") || !link.includes("#k=")) fail(`bad link ${link}`);
-  await bob.screenshot({ path: `${outDir}/remote-${transport}-pair.png` });
+  await bob.screenshot({ path: `${outDir}/phone-controller-${transport}-sheet.png` });
 
-  const remote = await phone(link, "phone");
+  const phonePage = await phone(link, "phone");
   const bobId = await selfId(bob);
-  const remoteOnline = (page, want) =>
+  // Bob's phone controller is Available (or not), as that page's table sees it. `remoteOnline` is the wire name.
+  const phoneControllerAvailable = (page, want) =>
     page.waitForFunction(([id, w]) => window.dice.room.players.find((p) => p.id === id)?.remoteOnline === w, [bobId, want], { timeout: 30_000, ...poll });
-  await remoteOnline(bob, true);
-  await remoteOnline(alice, true); // everyone sees the 📱 badge
-  await bob.waitForSelector("#pair", { state: "hidden", timeout: 5_000 });
-  if (remote.url().includes("#")) fail("remote kept the key in the address bar");
+  await phoneControllerAvailable(bob, true);
+  await phoneControllerAvailable(alice, true); // everyone sees the 📱 badge
+  await bob.waitForSelector("#phone-sheet", { state: "hidden", timeout: 5_000 });
+  if (phonePage.url().includes("#")) fail("the phone kept the key in the address bar");
 
   // Optional throw calibration on the phone: one shake, three gentle throws straight ahead.
-  await remote.waitForSelector("#r-cal:not([hidden])", { timeout: 10_000 });
-  await remote.click("#r-cal");
-  await remote.click(".cal-layer .cal-btn.primary"); // Start
-  await remote.evaluate(async () => {
+  await phonePage.waitForSelector("#pc-cal:not([hidden])", { timeout: 10_000 });
+  await phonePage.click("#pc-cal");
+  await phonePage.click(".cal-layer .cal-btn.primary"); // Start
+  await phonePage.evaluate(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     for (let i = 0; i < 140 && document.querySelector(".cal-pad")?.hidden; i++) {
       window.__motion = { x: i % 2 ? 7 : -7, y: 0, z: 0, rot: 200 };
@@ -146,10 +151,10 @@ try {
     window.__motion = { x: 0, y: 0, z: 0, rot: 0 };
   });
   for (let i = 0; i < 3; i++) {
-    const pad = await remote.locator(".cal-pad").boundingBox();
-    await remote.mouse.move(pad.x + pad.width / 2, pad.y + pad.height / 2);
-    await remote.mouse.down();
-    await remote.evaluate(async () => {
+    const pad = await phonePage.locator(".cal-pad").boundingBox();
+    await phonePage.mouse.move(pad.x + pad.width / 2, pad.y + pad.height / 2);
+    await phonePage.mouse.down();
+    await phonePage.evaluate(async () => {
       const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       window.__motion = { x: 0, y: 0, z: -11, rot: 0 };
       await sleep(100);
@@ -158,14 +163,14 @@ try {
       window.__motion = { x: 0, y: 0, z: 0, rot: 0 };
       await sleep(80);
     });
-    await remote.mouse.up();
-    await remote.waitForTimeout(150);
+    await phonePage.mouse.up();
+    await phonePage.waitForTimeout(150);
   }
-  await remote.waitForFunction(() => document.querySelector(".cal-title")?.textContent?.includes("Calibrated"), null, { timeout: 5_000, ...poll });
-  const profile = await remote.evaluate(() => JSON.parse(localStorage.getItem("dice.throwProfile")));
+  await phonePage.waitForFunction(() => document.querySelector(".cal-title")?.textContent?.includes("Calibrated"), null, { timeout: 5_000, ...poll });
+  const profile = await phonePage.evaluate(() => JSON.parse(localStorage.getItem("dice.throwProfile")));
   console.log("calibrated:", JSON.stringify({ forward: profile.forward.map((x) => +x.toFixed(2)), flickPeak: +profile.flickPeak.toFixed(1), throwSpeed: +profile.throwSpeed.toFixed(2) }));
-  await remote.screenshot({ path: `${outDir}/remote-${transport}-calibrated.png` });
-  await remote.click(".cal-layer .cal-btn.primary"); // Done
+  await phonePage.screenshot({ path: `${outDir}/phone-controller-${transport}-calibrated.png` });
+  await phonePage.click(".cal-layer .cal-btn.primary"); // Done
 
   await alice.selectOption("#target", "21");
   await alice.click("#start");
@@ -180,10 +185,10 @@ try {
       const bobTurn = g.shooterId === bobId;
       if (bobTurn) {
         await bob.waitForFunction(() => document.querySelector("#zone .zone-title")?.textContent === "SHAKE YOUR PHONE", null, { timeout: 15_000, ...poll });
-        if (!(await bob.isHidden("#use-phone"))) fail("table still offers to pair while the phone is online");
-        if (phoneThrows === 0) await bob.screenshot({ path: `${outDir}/remote-${transport}-table-turn.png` });
-        if (!(await shakeAndFlick(remote))) fail("the flick didn't throw");
-        await remote.waitForFunction(() => document.querySelector("#zone .zone-title")?.textContent === "Rolling…", null, { timeout: 5_000, ...poll });
+        if (!(await bob.isHidden("#use-phone"))) fail("table still offers phone as controller while the phone controller is connected");
+        if (phoneThrows === 0) await bob.screenshot({ path: `${outDir}/phone-controller-${transport}-table-turn.png` });
+        if (!(await shakeAndFlick(phonePage))) fail("the flick didn't throw");
+        await phonePage.waitForFunction(() => document.querySelector("#zone .zone-title")?.textContent === "Rolling…", null, { timeout: 5_000, ...poll });
       } else {
         const shooter = tables.find((t) => t.id === g.shooterId);
         await shooter.page.waitForSelector("#quick-roll:not([hidden])", { timeout: 15_000 });
@@ -195,10 +200,10 @@ try {
       if (bobTurn) {
         const last = (await game(bob)).history[0];
         if (last.shooter !== bobId) fail("phone throw was credited to someone else");
-        await remote.waitForSelector("#r-callout.show", { timeout: 6_000 });
-        const callout = await remote.textContent("#r-callout .callout-main");
+        await phonePage.waitForSelector("#pc-callout.show", { timeout: 6_000 });
+        const callout = await phonePage.textContent("#pc-callout .callout-main");
         console.log(`phone throw ${++phoneThrows}: ${last.faces.join("+")} -> phone shows "${callout}"`);
-        if (phoneThrows === 1) await remote.screenshot({ path: `${outDir}/remote-${transport}-phone.png` });
+        if (phoneThrows === 1) await phonePage.screenshot({ path: `${outDir}/phone-controller-${transport}-phone.png` });
       }
     }
     if (phoneThrows < target) fail(`only ${phoneThrows} phone throws`);
@@ -214,22 +219,22 @@ try {
   // ---- 3. The host leaves; Bob takes over and his phone keeps working ----
   await alice.context().close();
   await bob.waitForFunction(() => window.dice.room.isHost && window.dice.room.players.length === 1, null, { timeout: 60_000, ...poll });
-  await remoteOnline(bob, true);
-  console.log("host left: Bob is host, phone still paired");
+  await phoneControllerAvailable(bob, true);
+  console.log("host left: Bob is host, phone controller still bound");
   await play([{ id: bobId, page: bob }], 3);
 
   // ---- 4. New link revokes the old one ----
-  await bob.click("#remote-btn");
-  await bob.click("#pair-new");
-  await remote.waitForSelector("#r-message:not([hidden])", { timeout: 10_000 });
-  console.log("after New link, old phone says:", await remote.textContent("#r-msg-title"));
-  await remoteOnline(bob, false);
+  await bob.click("#phone-controller-btn");
+  await bob.click("#phone-sheet-new");
+  await phonePage.waitForSelector("#pc-message:not([hidden])", { timeout: 10_000 });
+  console.log("after New link, old phone says:", await phonePage.textContent("#pc-msg-title"));
+  await phoneControllerAvailable(bob, false);
 
   console.log("errors:", errors.length ? errors : "none");
   await browser.close();
   process.exit(errors.length ? 1 : 0);
 } catch (e) {
-  console.log("FAILED:", e.message.split("\n")[0], "at line", (e.stack.match(/e2e-remote\.mjs:(\d+)/) ?? [])[1]);
+  console.log("FAILED:", e.message.split("\n")[0], "at line", (e.stack.match(/e2e-phone-controller\.mjs:(\d+)/) ?? [])[1]);
   console.log("errors:", errors);
   await browser.close();
   process.exit(2);

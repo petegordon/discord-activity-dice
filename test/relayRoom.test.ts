@@ -1,7 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { keyHash, newIdentity } from "../src/net/identityKey";
 import { MESSAGE_BURST } from "../worker/src/limits";
-import { JOIN_DEADLINE_MS, MAX_WAITING, REMOTE_GRACE_MS } from "../worker/src/remotes";
+import type { Player } from "../src/net/protocol";
+import {
+  bindPlayerControllerSlotMsg,
+  joinAsPhoneControllerMsg,
+  joinAsPlayerMsg,
+  PHONE_CONTROLLER_ROLE,
+  phoneControllerHelloMsg,
+  phoneControllerIdOf,
+  phoneControllerIdsInPeers,
+  phoneControllerKeyMsg,
+  playerControllerSlotFields,
+  RELAY_ROLE_PARAM,
+} from "../src/net/wire";
+import { JOIN_DEADLINE_MS, MAX_WAITING, PHONE_CONTROLLER_GRACE_MS } from "../worker/src/phoneControllers";
+import { phoneControllerKeyHashOf, type Attachment } from "../worker/src/wire";
 import { discordRoom, roomTicket, TICKET_TTL_MS } from "../worker/src/roomTicket";
 import { driver, fakeCtx, FakeResponse, FakeSocket, stubRuntime } from "./relayFakes";
 
@@ -57,47 +71,51 @@ async function setup(opts: { roomName?: string; ht?: Partial<Ht> } = {}) {
   return { room, ctx, plays, sessions, ...driver(room, ctx, opts.roomName) };
 }
 
-/** A player at the table, by id, with a remote link: its key, the remote's id and the key's hash. */
+/** A phone link: its key, the phone controller's id and the key's hash. */
 async function link() {
   const { id, key } = await newIdentity();
   return { id, key, hash: await keyHash(key) };
 }
 
 const peersOf = (ws: FakeSocket) => ws.got.filter((m) => m.type === "peers").at(-1);
-const lastState = (ws: FakeSocket) => ws.got.filter((m) => m.env?.msg.t === "state").at(-1)?.env?.msg as { players: { id: string; remoteId?: string }[] } | undefined;
+const lastState = (ws: FakeSocket) => ws.got.filter((m) => m.env?.msg.t === "state").at(-1)?.env?.msg as { players: Player[] } | undefined;
+/** The phone controllers the room last told this socket about. */
+const phoneControllersIn = (ws: FakeSocket) => phoneControllerIdsInPeers(peersOf(ws));
+/** The phone controller a player's slot holds, if any. */
+const phoneOf = (player: Player | undefined) => player && phoneControllerIdOf(player);
 const hello = { to: "host", msg: { t: "hello", player: { name: "P" } } };
 
-describe("a remote joining a relay room", () => {
+describe("a phone controller joining a relay room", () => {
   it("is taken only with a key a player there registered, and then plays for that player", async () => {
     const { connect, say, toRoom } = await setup();
     const a = (await connect("a")) as FakeSocket;
-    await toRoom(a, { t: "join" });
+    await toRoom(a, joinAsPlayerMsg());
     await say(a, hello);
     const l = await link();
-    await toRoom(a, { t: "remote-key", hash: l.hash });
-    await say(a, { to: "host", msg: { t: "pair", remoteId: l.id } });
+    await toRoom(a, phoneControllerKeyMsg(l.hash));
+    await say(a, { to: "host", msg: bindPlayerControllerSlotMsg(l.id) });
 
-    const r = (await connect(l.id, "remote")) as FakeSocket;
+    const r = (await connect(l.id, PHONE_CONTROLLER_ROLE)) as FakeSocket;
     expect(r.sent).toEqual([]);
-    expect(peersOf(a)?.remotes).toEqual([]);
-    await toRoom(r, { t: "join", key: l.key });
+    expect(phoneControllersIn(a)).toEqual([]);
+    await toRoom(r, joinAsPhoneControllerMsg(l.key));
     expect(r.closed).toBeNull();
-    expect(peersOf(a)?.remotes).toEqual([l.id]);
-    expect(peersOf(r)?.remotes).toEqual([l.id]);
+    expect(phoneControllersIn(a)).toEqual([l.id]);
+    expect(phoneControllersIn(r)).toEqual([l.id]);
     expect((r.deserializeAttachment() as { owner: string }).owner).toBe("a");
-    expect(lastState(a)?.players[0]).toMatchObject({ id: "a", remoteId: l.id, remoteOnline: true });
+    expect(lastState(a)?.players[0]).toMatchObject({ id: "a", ...playerControllerSlotFields(l.id, true) });
   });
 
   it("with a key nobody registered is closed at once and is sent nothing", async () => {
     const { connect, say, toRoom } = await setup();
     const a = (await connect("a")) as FakeSocket;
-    await toRoom(a, { t: "join" });
+    await toRoom(a, joinAsPlayerMsg());
     await say(a, hello);
     const before = a.sent.length;
     const l = await link();
 
-    const r = (await connect(l.id, "remote")) as FakeSocket;
-    await toRoom(r, { t: "join", key: l.key });
+    const r = (await connect(l.id, PHONE_CONTROLLER_ROLE)) as FakeSocket;
+    await toRoom(r, joinAsPhoneControllerMsg(l.key));
     expect(r.closed?.code).toBe(4003);
     expect(r.sent).toEqual([]);
     // Nobody at the table heard of it either.
@@ -105,9 +123,9 @@ describe("a remote joining a relay room", () => {
 
     // A key that is someone's, presented under another id.
     const other = await link();
-    await toRoom(a, { t: "remote-key", hash: other.hash });
-    const r2 = (await connect(l.id, "remote")) as FakeSocket;
-    await toRoom(r2, { t: "join", key: other.key });
+    await toRoom(a, phoneControllerKeyMsg(other.hash));
+    const r2 = (await connect(l.id, PHONE_CONTROLLER_ROLE)) as FakeSocket;
+    await toRoom(r2, joinAsPhoneControllerMsg(other.key));
     expect(r2.closed?.code).toBe(4003);
     expect(r2.sent).toEqual([]);
   });
@@ -115,18 +133,18 @@ describe("a remote joining a relay room", () => {
   it("that says anything but its key first, or nothing in time, is closed and is sent nothing", async () => {
     const { room, connect, say, toRoom } = await setup();
     const a = (await connect("a")) as FakeSocket;
-    await toRoom(a, { t: "join" });
+    await toRoom(a, joinAsPlayerMsg());
     await say(a, hello);
     const before = a.sent.length;
 
     const l = await link();
-    await toRoom(a, { t: "remote-key", hash: l.hash });
-    const chatty = (await connect(l.id, "remote")) as FakeSocket;
-    await say(chatty, { to: "host", msg: { t: "remote-hello" } });
+    await toRoom(a, phoneControllerKeyMsg(l.hash));
+    const chatty = (await connect(l.id, PHONE_CONTROLLER_ROLE)) as FakeSocket;
+    await say(chatty, { to: "host", msg: phoneControllerHelloMsg() });
     expect(chatty.closed?.code).toBe(4003);
     expect(chatty.sent).toEqual([]);
 
-    const quiet = (await connect(l.id, "remote")) as FakeSocket;
+    const quiet = (await connect(l.id, PHONE_CONTROLLER_ROLE)) as FakeSocket;
     vi.setSystemTime(T0 + JOIN_DEADLINE_MS + 1);
     await room.alarm!();
     expect(quiet.closed?.code).toBe(4002);
@@ -137,104 +155,104 @@ describe("a remote joining a relay room", () => {
   it("waits with only a few others, and does not use up places at the table", async () => {
     const { connect } = await setup();
     await connect("a");
-    for (let i = 0; i < MAX_WAITING; i++) expect(await connect(`r${i}`, "remote")).toBeInstanceOf(FakeSocket);
-    expect(await connect("r-more", "remote")).toBe(429);
+    for (let i = 0; i < MAX_WAITING; i++) expect(await connect(`r${i}`, PHONE_CONTROLLER_ROLE)).toBeInstanceOf(FakeSocket);
+    expect(await connect("r-more", PHONE_CONTROLLER_ROLE)).toBe(429);
     // Players still get in, and those waiting are let go after the deadline.
     expect(await connect("b")).toBeInstanceOf(FakeSocket);
     vi.setSystemTime(T0 + JOIN_DEADLINE_MS + 1);
-    expect(await connect("r-later", "remote")).toBeInstanceOf(FakeSocket);
+    expect(await connect("r-later", PHONE_CONTROLLER_ROLE)).toBeInstanceOf(FakeSocket);
   });
 
-  it("a waiting remote can't take the place of the socket whose id it names", async () => {
+  it("a waiting phone controller can't take the place of the socket whose id it names", async () => {
     const { connect } = await setup();
     const a = (await connect("a")) as FakeSocket;
-    await connect("a", "remote");
+    await connect("a", PHONE_CONTROLLER_ROLE);
     expect(a.closed).toBeNull();
   });
 });
 
-describe("a remote's registration", () => {
-  async function paired() {
+describe("a phone controller's registration", () => {
+  async function bound() {
     const s = await setup();
     const a = (await s.connect("a")) as FakeSocket;
     const l = await link();
-    await s.toRoom(a, { t: "join", remote: l.hash });
+    await s.toRoom(a, joinAsPlayerMsg(undefined, l.hash));
     await s.say(a, hello);
-    await s.say(a, { to: "host", msg: { t: "pair", remoteId: l.id } });
-    const r = (await s.connect(l.id, "remote")) as FakeSocket;
-    await s.toRoom(r, { t: "join", key: l.key });
+    await s.say(a, { to: "host", msg: bindPlayerControllerSlotMsg(l.id) });
+    const r = (await s.connect(l.id, PHONE_CONTROLLER_ROLE)) as FakeSocket;
+    await s.toRoom(r, joinAsPhoneControllerMsg(l.key));
     expect(r.closed).toBeNull();
     return { ...s, a, l, r };
   }
 
-  it("goes with a new link: the old remote is closed and its key no longer works", async () => {
-    const { connect, toRoom, a, l, r } = await paired();
+  it("goes with a new link: the old phone controller is closed and its key no longer works", async () => {
+    const { connect, toRoom, a, l, r } = await bound();
     const next = await link();
-    await toRoom(a, { t: "remote-key", hash: next.hash });
+    await toRoom(a, phoneControllerKeyMsg(next.hash));
     expect(r.closed?.code).toBe(4003);
-    const again = (await connect(l.id, "remote")) as FakeSocket;
-    await toRoom(again, { t: "join", key: l.key });
+    const again = (await connect(l.id, PHONE_CONTROLLER_ROLE)) as FakeSocket;
+    await toRoom(again, joinAsPhoneControllerMsg(l.key));
     expect(again.closed?.code).toBe(4003);
-    const fresh = (await connect(next.id, "remote")) as FakeSocket;
-    await toRoom(fresh, { t: "join", key: next.key });
+    const fresh = (await connect(next.id, PHONE_CONTROLLER_ROLE)) as FakeSocket;
+    await toRoom(fresh, joinAsPhoneControllerMsg(next.key));
     expect(fresh.closed).toBeNull();
   });
 
-  it("goes when the player unpairs", async () => {
-    const { toRoom, a, r } = await paired();
-    await toRoom(a, { t: "remote-key" });
+  it("goes when the player unbinds", async () => {
+    const { toRoom, a, r } = await bound();
+    await toRoom(a, phoneControllerKeyMsg());
     expect(r.closed?.code).toBe(4003);
   });
 
   it("outlasts a short drop of the player's connection, and goes when the player stays away", async () => {
-    const { room, connect, toRoom, hangUp, a, l, r } = await paired();
+    const { room, connect, toRoom, hangUp, a, l, r } = await bound();
     await hangUp(a);
     expect(r.closed).toBeNull();
-    // Meanwhile the same remote may reconnect.
-    const r2 = (await connect(l.id, "remote")) as FakeSocket;
-    await toRoom(r2, { t: "join", key: l.key });
+    // Meanwhile the same phone controller may reconnect.
+    const r2 = (await connect(l.id, PHONE_CONTROLLER_ROLE)) as FakeSocket;
+    await toRoom(r2, joinAsPhoneControllerMsg(l.key));
     expect(r2.closed).toBeNull();
     expect(r.closed?.code).toBe(4000);
 
-    // The player comes back and says its key again: the remote stays.
-    vi.setSystemTime(T0 + REMOTE_GRACE_MS - 1000);
+    // The player comes back and says its key again: the phone controller stays.
+    vi.setSystemTime(T0 + PHONE_CONTROLLER_GRACE_MS - 1000);
     const back = (await connect("a")) as FakeSocket;
-    await toRoom(back, { t: "join", remote: l.hash });
-    vi.setSystemTime(T0 + REMOTE_GRACE_MS * 3);
+    await toRoom(back, joinAsPlayerMsg(undefined, l.hash));
+    vi.setSystemTime(T0 + PHONE_CONTROLLER_GRACE_MS * 3);
     await room.alarm!();
     expect(r2.closed).toBeNull();
 
     // The player leaves for good.
     await hangUp(back);
-    vi.setSystemTime(T0 + REMOTE_GRACE_MS * 4 + 1);
+    vi.setSystemTime(T0 + PHONE_CONTROLLER_GRACE_MS * 4 + 1);
     await room.alarm!();
     expect(r2.closed?.code).toBe(4003);
-    const late = (await connect(l.id, "remote")) as FakeSocket;
-    await toRoom(late, { t: "join", key: l.key });
+    const late = (await connect(l.id, PHONE_CONTROLLER_ROLE)) as FakeSocket;
+    await toRoom(late, joinAsPhoneControllerMsg(l.key));
     expect(late.closed?.code).toBe(4003);
   });
 
-  it("is each player's own: nobody pairs a remote whose key they didn't register", async () => {
-    const { connect, say, toRoom, a, l, r } = await paired();
+  it("is each player's own: nobody binds a phone controller whose key they didn't register", async () => {
+    const { connect, say, toRoom, a, l, r } = await bound();
     const b = (await connect("b")) as FakeSocket;
-    await toRoom(b, { t: "join" });
+    await toRoom(b, joinAsPlayerMsg());
     await say(b, hello);
 
-    // b asks for a's remote without a registration, then with one made up to match its id.
-    await say(b, { to: "host", msg: { t: "pair", remoteId: l.id } });
-    await toRoom(b, { t: "remote-key", hash: l.id + "0".repeat(48) });
-    await say(b, { to: "host", msg: { t: "pair", remoteId: l.id } });
+    // b asks for a's phone controller without a registration, then with one made up to match its id.
+    await say(b, { to: "host", msg: bindPlayerControllerSlotMsg(l.id) });
+    await toRoom(b, phoneControllerKeyMsg(l.id + "0".repeat(48)));
+    await say(b, { to: "host", msg: bindPlayerControllerSlotMsg(l.id) });
     const players = lastState(a)!.players;
-    expect(players.find((p) => p.id === "a")?.remoteId).toBe(l.id);
-    expect(players.find((p) => p.id === "b")?.remoteId).toBeUndefined();
+    expect(phoneOf(players.find((p) => p.id === "a"))).toBe(l.id);
+    expect(phoneOf(players.find((p) => p.id === "b"))).toBeUndefined();
     expect(r.closed).toBeNull();
-    expect((b.deserializeAttachment() as { remoteHash?: string }).remoteHash).toBeUndefined();
+    expect(phoneControllerKeyHashOf(b.deserializeAttachment() as Attachment)).toBeUndefined();
 
     // b's own link works for b.
     const mine = await link();
-    await toRoom(b, { t: "remote-key", hash: mine.hash });
-    await say(b, { to: "host", msg: { t: "pair", remoteId: mine.id } });
-    expect(lastState(a)!.players.find((p) => p.id === "b")?.remoteId).toBe(mine.id);
+    await toRoom(b, phoneControllerKeyMsg(mine.hash));
+    await say(b, { to: "host", msg: bindPlayerControllerSlotMsg(mine.id) });
+    expect(phoneOf(lastState(a)!.players.find((p) => p.id === "b"))).toBe(mine.id);
   });
 });
 
@@ -257,7 +275,7 @@ describe("a House Tandem session on a relay socket", () => {
     await say(a, playtime);
     expect(plays).toEqual([]);
 
-    const joining = toRoom(a, { t: "join", ht: "good" });
+    const joining = toRoom(a, joinAsPlayerMsg("good"));
     await Promise.resolve();
     await say(a, playtime);
     expect(plays).toEqual([]);
@@ -270,8 +288,8 @@ describe("a House Tandem session on a relay socket", () => {
   it("is read once per socket; a session the service doesn't know leaves a guest who can still play", async () => {
     const { connect, say, toRoom, plays, sessions } = await setup();
     const a = (await connect("a")) as FakeSocket;
-    await toRoom(a, { t: "join", ht: "stale" });
-    await toRoom(a, { t: "join", ht: "good" });
+    await toRoom(a, joinAsPlayerMsg("stale"));
+    await toRoom(a, joinAsPlayerMsg("good"));
     expect(sessions).toEqual(["stale"]);
     await say(a, hello);
     await say(a, playtime);
@@ -279,12 +297,12 @@ describe("a House Tandem session on a relay socket", () => {
     expect(lastState(a)?.players.map((p) => p.id)).toEqual(["a"]);
   });
 
-  it("is not asked for in a Discord room (the ticket says who the player is), nor from a remote", async () => {
+  it("is not asked for in a Discord room (the ticket says who the player is), nor from a phone controller", async () => {
     const { connect, toRoom, sessions } = await setup({ roomName: "d" + "0".repeat(30) });
     const a = (await connect("a", "player", { "x-ht-user": "9" })) as FakeSocket;
-    await toRoom(a, { t: "join", ht: "good" });
+    await toRoom(a, joinAsPlayerMsg("good"));
     const g = (await connect("g")) as FakeSocket;
-    await toRoom(g, { t: "join", ht: "good" });
+    await toRoom(g, joinAsPlayerMsg("good"));
     expect(sessions).toEqual([]);
     expect((a.deserializeAttachment() as { userId: string }).userId).toBe("9");
     expect((g.deserializeAttachment() as { userId?: string }).userId).toBeUndefined();
@@ -296,7 +314,7 @@ describe("message limits per socket", () => {
     const { connect, say, toRoom } = await setup();
     const a = (await connect("a")) as FakeSocket;
     const b = (await connect("b")) as FakeSocket;
-    await toRoom(a, { t: "join" });
+    await toRoom(a, joinAsPlayerMsg());
     await say(a, hello);
     const shake = { to: "all", msg: { t: "shake", intensity: 0.5 } };
     // Two messages are already spent; the rest of the allowance, then as much again unheard.
@@ -373,10 +391,10 @@ describe("the Worker in front of the room", () => {
     for (let i = 0; i < 5; i++) expect((await open.call(`https://x/api/relay/ROOM?id=${id}&key=${key}`, { headers: ws })).status).toBe(101);
   });
 
-  it("passes a remote on without a key in the address, and still asks players for theirs", async () => {
+  it("passes a phone controller on without a key in the address, and still asks players for theirs", async () => {
     const { id, key } = await newIdentity();
     const { call, reached } = await worker();
-    expect((await call(`https://x/api/relay/ROOM?id=${id}&role=remote`, { headers: ws })).status).toBe(101);
+    expect((await call(`https://x/api/relay/ROOM?id=${id}&${RELAY_ROLE_PARAM}=${PHONE_CONTROLLER_ROLE}`, { headers: ws })).status).toBe(101);
     expect((await call(`https://x/api/relay/ROOM?id=${id}`, { headers: ws })).status).toBe(403);
     expect((await call(`https://x/api/relay/ROOM?id=${id}&key=${key}`, { headers: ws })).status).toBe(101);
     expect(reached).toHaveLength(2);
