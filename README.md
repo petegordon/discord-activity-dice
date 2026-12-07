@@ -191,14 +191,14 @@ src/
   game/                   rules, pure game reducer, host authority
   dice/                   face math, physics sim + recording, roll planning, playback
   input/                  device-motion shake/flick detection, pointer fallback, throw normalisation
-  net/                    protocol, transports (PeerJS, relay), room coordination; wire.ts keeps the names that can't change
+  net/                    protocol, transports (PeerJS, relay), room coordination; wire.ts has the phone controller's wire names
   platform/               environment, identity/rooms, Discord SDK, motion detection
-  phoneController/        the 📱 phone-as-controller page (remote.html, served at /remote)
+  phoneController/        the 📱 phone-as-controller page (phone.html, served at /phone; the Worker redirects the old /remote)
   render/                 Three.js table and dice
 worker/src/index.ts       Worker: assets, /api/token, /api/ice, RelayRoom Durable Object
 worker/src/roomTicket.ts  Discord room names and join tickets (12 hours each)
 worker/src/phoneControllers.ts  which phone controllers a room takes
-worker/src/wire.ts        the stored names that can't change (socket attachments)
+worker/src/wire.ts        socket attachments, reading an older saved table, the /remote redirect
 worker/src/limits.ts      message and request limits
 test/                     Vitest unit tests
 scripts/e2e.mjs           Playwright multi-player smoke test

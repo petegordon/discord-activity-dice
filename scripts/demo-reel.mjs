@@ -333,7 +333,7 @@ const game = (page) => page.evaluate(() => window.dice.room.game);
   await phonePage.click("#pc-connect");
   const alexId = await table.evaluate(() => window.dice.self.id);
   await table.waitForFunction(
-    (id) => window.dice.room.players.find((p) => p.id === id)?.remoteOnline, // the wire name for "phone controller Available" (src/net/wire.ts)
+    (id) => window.dice.room.players.find((p) => p.id === id)?.phoneControllerAvailable,
     alexId,
     { polling: 100, timeout: 30_000 },
   );

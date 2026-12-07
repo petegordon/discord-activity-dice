@@ -1,5 +1,5 @@
 import { isPhoneControllerRole } from "../../src/net/wire";
-import { phoneControllerKeyHashOf, type Attachment } from "./wire";
+import type { Attachment } from "./wire";
 
 /**
  * Which phone controllers a room takes.
@@ -55,7 +55,7 @@ export function registration(sockets: Sock[], playerId: string, hash: unknown): 
   for (const s of sockets) {
     if (isPlayer(s)) {
       if (s.att.id === id) return undefined;
-      const registered = phoneControllerKeyHashOf(s.att);
+      const registered = s.att.phoneControllerKeyHash;
       if (s.att.id !== playerId && registered && phoneControllerIdFromKeyHash(registered) === id) return undefined;
     } else if (isPhoneController(s) && s.att.id === id && s.att.owner !== playerId) return undefined;
   }
@@ -69,7 +69,7 @@ export function registration(sockets: Sock[], playerId: string, hash: unknown): 
  */
 export function phoneControllerOwner(sockets: Sock[], phoneControllerId: string, hash: string): { owner: string; orphanedAt?: number } | null {
   if (!HASH_RE.test(hash) || phoneControllerIdFromKeyHash(hash) !== phoneControllerId) return null;
-  const player = sockets.find((s) => isPlayer(s) && phoneControllerKeyHashOf(s.att) === hash);
+  const player = sockets.find((s) => isPlayer(s) && s.att.phoneControllerKeyHash === hash);
   if (player) return { owner: player.att.id };
   const earlier = sockets.find((s) => isPhoneController(s) && s.att.id === phoneControllerId && s.att.keyHash === hash && s.att.owner);
   if (earlier) return { owner: earlier.att.owner!, ...(earlier.att.orphanedAt !== undefined ? { orphanedAt: earlier.att.orphanedAt } : {}) };
@@ -94,7 +94,7 @@ export function reviewPhoneControllers<T extends Sock>(sockets: T[], now: number
     // The player's socket, once it has said what its phone controller key is.
     const owners = sockets.filter((p) => isPlayer(p) && p.att.id === a.owner && p.att.joined);
     if (owners.length) {
-      if (!a.keyHash || !owners.some((p) => phoneControllerKeyHashOf(p.att) === a.keyHash)) close.push(s);
+      if (!a.keyHash || !owners.some((p) => p.att.phoneControllerKeyHash === a.keyHash)) close.push(s);
       else if (a.orphanedAt !== undefined) {
         const { orphanedAt: _gone, ...rest } = a;
         update.push({ sock: s, att: rest });

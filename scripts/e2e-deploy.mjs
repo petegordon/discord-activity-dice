@@ -20,7 +20,7 @@ async function run(path, failLoads) {
   await ctx.addInitScript(() => localStorage.setItem("dice.name", "Tester"));
   const page = await ctx.newPage();
   let scriptLoads = 0;
-  await page.route(/\/assets\/(main|remote)-[^/]+\.js$/, async (route) => {
+  await page.route(/\/assets\/(main|phone-controller)-[^/]+\.js$/, async (route) => {
     scriptLoads++;
     if (scriptLoads <= failLoads) {
       await route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>not yet</title>" });
@@ -43,9 +43,9 @@ async function run(path, failLoads) {
   await ctx.close();
 }
 
-// Phone-as-controller page (served at /remote; its script chunk is still named "remote"): one failed load, then it works.
+// Phone-as-controller page (served at /phone; its script chunk is "phone-controller"): one failed load, then it works.
 {
-  const { page, ctx, loads } = await run("/remote?room=GUARD1&t=relay", 1);
+  const { page, ctx, loads } = await run("/phone?room=GUARD1&t=relay", 1);
   await page.waitForSelector("#pc-message:not([hidden])", { timeout: 20_000 }); // no key in this link: "Scan the code"
   check(loads() === 2, "phone-as-controller page recovered after 1 reload");
   await ctx.close();

@@ -17,7 +17,8 @@ import {
 import { HostAuthority, type PlanFn } from "../../src/game/host";
 import { createGame, type GameState } from "../../src/game/sevenElevenDoubles";
 import { SERVER_ID, type Msg, type Player } from "../../src/net/protocol";
-import { MSG_PHONE_CONTROLLER_HELLO, type Role } from "../../src/net/wire";
+import type { Role } from "../../src/net/wire";
+import { readSavedPlayers } from "./wire";
 
 /** How long a player who disconnects has to come back before being dropped. Matches the client's. */
 export const RECONNECT_GRACE_MS = 8_000;
@@ -113,7 +114,8 @@ export class TableServer {
 
   restore(saved: Saved | undefined) {
     if (!saved || !saved.game) return;
-    this.authority.restore(saved.players ?? [], saved.game);
+    // A table saved before the wire names changed spells a slot differently: readSavedPlayers (wire.ts).
+    this.authority.restore(readSavedPlayers(saved.players), saved.game);
     this.accounts.clear();
     for (const [k, v] of Object.entries(saved.accounts ?? {})) this.accounts.set(k, v);
     this.logins.clear();
@@ -178,7 +180,7 @@ export class TableServer {
     }
     // A phone controller asking what the table looks like: answered to it alone. Nothing changed,
     // so nothing is saved and nobody else hears it.
-    if (fromPhoneController && msg.t === MSG_PHONE_CONTROLLER_HELLO) {
+    if (fromPhoneController && msg.t === "phone-controller-hello") {
       const reply = this.authority.handle(conn.id, msg, true);
       if (reply.length) (this.deps.send ?? ((_to, m) => this.deps.broadcast(m)))(conn.id, reply);
       return;

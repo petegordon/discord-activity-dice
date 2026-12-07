@@ -9,7 +9,7 @@ import type { Player } from "../net/protocol";
 import { RelayTransport } from "../net/relay";
 import { Room } from "../net/room";
 import type { TransportStatus } from "../net/transport";
-import { PHONE_CONTROLLER_ROLE, phoneControllerIdOf, phoneControllerKeyStorageKey } from "../net/wire";
+import { PHONE_CONTROLLER_ROLE, phoneControllerKeyStorageKey } from "../net/wire";
 import { apiBase, debug } from "../platform/env";
 import { hitLabel } from "../ui";
 import { parsePhoneControllerLink } from "./link";
@@ -79,7 +79,7 @@ function boot() {
     hintTimer = setTimeout(() => ($("pc-hint").textContent = ""), 2400);
   };
   /** The player whose PlayerControllerSlot holds this phone controller. */
-  const me = () => players.find((p) => phoneControllerIdOf(p) === selfId);
+  const me = () => players.find((p) => p.phoneControllerId === selfId);
   const byId = (id: string | null) => players.find((p) => p.id === id);
   const myTurn = () => {
     const mine = me();

@@ -1,159 +1,100 @@
 /**
- * THE WIRE: every name that travels between a browser and the relay or the
- * host, or that a browser stores, where that name is from the old vocabulary
- * ("remote", "pair"). Shared by the browser and the Worker.
+ * THE WIRE, for a player's phone controller: the names a browser, the relay
+ * and a PeerJS host must spell the same way. Shared by the browser and the
+ * Worker. The game's own messages are in protocol.ts.
  *
- * The code calls these things by the House Tandem vocabulary: a phone is a
- * *phone controller*, its link to a player is a *PlayerControllerSlot* that is
- * *bound* and *unbound*, and a controller is *Available* or not (see
- * PHONE-CONTROLLER.md). The names below are older than that and CAN NOT
- * CHANGE: the relay Worker and the pages are deployed separately, tabs stay
- * open across deploys, and QR codes and shared links are already out there.
- * So the old names live here, and only here; everything else goes through
- * these constants, types and small functions.
+ * The code and the wire use the same words, the House Tandem vocabulary (see
+ * PHONE-CONTROLLER.md): a phone is a *phone controller*, its link to a player
+ * is a *PlayerControllerSlot* that is *bound* and *unbound*, and a controller
+ * is *Available* or not. Every deploy updates the table, the phone page and
+ * the Worker together, so a name here may change when the vocabulary does,
+ * but only on purpose: test/wire.test.ts plays a whole session and compares
+ * every address and frame with a recorded capture.
  *
- *   on the wire / stored        in the code
- *   -------------------------   ------------------------------------------
- *   role "remote"               PHONE_CONTROLLER_ROLE (a phone controller)
- *   msg "pair" { remoteId }     bindPlayerControllerSlotMsg(phoneControllerId)
- *   msg "unpair"                unbindPlayerControllerSlotMsg()
- *   msg "remote-hello"          phoneControllerHelloMsg()
- *   to the relay: "remote-key"  phoneControllerKeyMsg(keyHash)
- *   to the relay: join.remote   joinAsPlayerMsg(…, phoneControllerKeyHash)
- *   player.remoteId             phoneControllerIdOf(player)
- *   player.remoteOnline         phoneControllerAvailableOf(player)
- *   envelope.remote             isFromPhoneController(envelope)
- *   peers.remotes               phoneControllerIdsInPeers(peers)
- *   /remote?room=…&t=…#k=…      PHONE_CONTROLLER_PATH (src/phoneController/link.ts)
- *   …/relay/<room>?role=remote  RELAY_ROLE_PARAM + PHONE_CONTROLLER_ROLE
- *   sessionStorage dice.remote.<room>   phoneControllerKeyStorageKey(room)
- *
- * test/wire.test.ts plays a whole session and compares every address and
- * frame with a capture made before the rename. If you change anything here,
- * that test fails, and it should.
+ * Two things still say "remote", and are marked below: the phone's
+ * sessionStorage key (stored data outlives a deploy) and the page's old
+ * address, which the Worker redirects.
  */
 
 // ---- Roles ----
 
 /** A connection's role: a player's own screen, or a phone controller. In socket addresses, PeerJS metadata and the relay's socket attachments. */
-export const PHONE_CONTROLLER_ROLE = "remote" as const;
+export const PHONE_CONTROLLER_ROLE = "phone-controller" as const;
 export type Role = "player" | typeof PHONE_CONTROLLER_ROLE;
 export const isPhoneControllerRole = (role: unknown): role is typeof PHONE_CONTROLLER_ROLE => role === PHONE_CONTROLLER_ROLE;
 
-// ---- The PlayerControllerSlot, as two fields on a player in every "state" message (and in the relay's saved table) ----
-
-export type PlayerControllerSlotFields = {
-  /** Id of the phone controller bound to this player. Present for as long as the slot exists. */
-  remoteId?: string;
-  /** Whether that phone controller is Available (its page is open and connected) right now. */
-  remoteOnline?: boolean;
-};
-
-export const phoneControllerIdOf = (player: PlayerControllerSlotFields): string | undefined => player.remoteId;
-/** Undefined for a player with no slot. */
-export const phoneControllerAvailableOf = (player: PlayerControllerSlotFields): boolean | undefined => player.remoteOnline;
-
-/** The two fields of a slot, as they appear on a player. */
-export const playerControllerSlotFields = (phoneControllerId: string, available: boolean): Required<PlayerControllerSlotFields> => ({
-  remoteId: phoneControllerId,
-  remoteOnline: available,
-});
-
-/** A slot begins: the phone controller is not Available until it connects. */
-export function writePlayerControllerSlot(player: PlayerControllerSlotFields, phoneControllerId: string) {
-  player.remoteId = phoneControllerId;
-  player.remoteOnline = false;
+/**
+ * What a connection's declared role means. A missing role is a player. `null`:
+ * a value this version doesn't know (a page loaded before a deploy; a phone
+ * controller used to say "remote"), so the connection is refused.
+ */
+export function readRole(declared: unknown): Role | null {
+  if (declared === undefined || declared === null || declared === "player") return "player";
+  return isPhoneControllerRole(declared) ? PHONE_CONTROLLER_ROLE : null;
 }
 
-export function erasePlayerControllerSlot(player: PlayerControllerSlotFields) {
-  delete player.remoteId;
-  delete player.remoteOnline;
-}
-
-export function writePhoneControllerAvailable(player: PlayerControllerSlotFields, available: boolean) {
-  player.remoteOnline = available;
-}
-
-// ---- Messages to the host (the `t` of a Msg; see protocol.ts) ----
-
-export const MSG_BIND_PLAYER_CONTROLLER_SLOT = "pair" as const;
-export const MSG_UNBIND_PLAYER_CONTROLLER_SLOT = "unpair" as const;
-export const MSG_PHONE_CONTROLLER_HELLO = "remote-hello" as const;
+// ---- Messages to the host about a PlayerControllerSlot (Msg in protocol.ts) ----
 
 /** player → host: bind this phone controller to me, replacing any other */
-export type BindPlayerControllerSlotMsg = { t: typeof MSG_BIND_PLAYER_CONTROLLER_SLOT; remoteId: string };
+export type BindPlayerControllerSlotMsg = { t: "bind-phone-controller"; phoneControllerId: string };
 /** player → host: unbind my phone controller */
-export type UnbindPlayerControllerSlotMsg = { t: typeof MSG_UNBIND_PLAYER_CONTROLLER_SLOT };
+export type UnbindPlayerControllerSlotMsg = { t: "unbind-phone-controller" };
 /** phone controller → host, on (re)connect: please send the current state */
-export type PhoneControllerHelloMsg = { t: typeof MSG_PHONE_CONTROLLER_HELLO };
+export type PhoneControllerHelloMsg = { t: "phone-controller-hello" };
 
-export const bindPlayerControllerSlotMsg = (phoneControllerId: string): BindPlayerControllerSlotMsg => ({ t: MSG_BIND_PLAYER_CONTROLLER_SLOT, remoteId: phoneControllerId });
-export const unbindPlayerControllerSlotMsg = (): UnbindPlayerControllerSlotMsg => ({ t: MSG_UNBIND_PLAYER_CONTROLLER_SLOT });
-export const phoneControllerHelloMsg = (): PhoneControllerHelloMsg => ({ t: MSG_PHONE_CONTROLLER_HELLO });
-/** The phone controller a bind message names. It came off the wire, so check it before use. */
-export const phoneControllerIdInMsg = (msg: BindPlayerControllerSlotMsg): unknown => msg.remoteId;
+export const bindPlayerControllerSlotMsg = (phoneControllerId: string): BindPlayerControllerSlotMsg => ({ t: "bind-phone-controller", phoneControllerId });
+export const unbindPlayerControllerSlotMsg = (): UnbindPlayerControllerSlotMsg => ({ t: "unbind-phone-controller" });
+export const phoneControllerHelloMsg = (): PhoneControllerHelloMsg => ({ t: "phone-controller-hello" });
 
 // ---- Messages to the relay room itself (`{ to: "server", msg }`), never relayed to anyone ----
-
-export const SERVER_MSG_JOIN = "join" as const;
-export const SERVER_MSG_PHONE_CONTROLLER_KEY = "remote-key" as const;
 
 /**
  * join: the first message on every relay socket. A phone controller sends the
  *   key from its link (so it is never in the socket's address); a player sends
- *   its House Tandem session, if it has one, and (as `remote`) the hash of its
- *   current phone controller key, if any.
- * remote-key: a player made a new phone link (`hash`: SHA-256 of its key, hex)
- *   or unbound (no hash). Only a phone controller presenting that key may join
- *   and play for them (worker/src/phoneControllers.ts).
+ *   its House Tandem session, if it has one, and (as `phoneController`) the
+ *   hash of its current phone controller key, if any.
+ * phone-controller-key: a player made a new phone link (`hash`: SHA-256 of its
+ *   key, hex) or unbound (no hash). Only a phone controller presenting that
+ *   key may join and play for them (worker/src/phoneControllers.ts).
  */
-export type ServerMsg = { t: typeof SERVER_MSG_JOIN; key?: string; ht?: string; remote?: string } | { t: typeof SERVER_MSG_PHONE_CONTROLLER_KEY; hash?: string };
+export type ServerMsg = { t: "join"; key?: string; ht?: string; phoneController?: string } | { t: "phone-controller-key"; hash?: string };
 
-export const joinAsPhoneControllerMsg = (key: string): ServerMsg => ({ t: SERVER_MSG_JOIN, key });
+export const joinAsPhoneControllerMsg = (key: string): ServerMsg => ({ t: "join", key });
 export const joinAsPlayerMsg = (ht?: string, phoneControllerKeyHash?: string | null): ServerMsg => ({
-  t: SERVER_MSG_JOIN,
+  t: "join",
   ...(ht ? { ht } : {}),
-  ...(phoneControllerKeyHash ? { remote: phoneControllerKeyHash } : {}),
+  ...(phoneControllerKeyHash ? { phoneController: phoneControllerKeyHash } : {}),
 });
-export const phoneControllerKeyMsg = (keyHash?: string | null): ServerMsg => ({ t: SERVER_MSG_PHONE_CONTROLLER_KEY, ...(keyHash ? { hash: keyHash } : {}) });
+export const phoneControllerKeyMsg = (keyHash?: string | null): ServerMsg => ({ t: "phone-controller-key", ...(keyHash ? { hash: keyHash } : {}) });
 
 /** A message for the room as it arrives: nothing in it has been checked. */
-export type ServerMsgReceived = { t?: unknown; key?: unknown; ht?: unknown; remote?: unknown; hash?: unknown };
-/** The phone controller key hash a player's join message carries, if any. */
-export const phoneControllerKeyHashInJoin = (msg: ServerMsgReceived): unknown => msg.remote;
-
-// ---- Who sent an envelope ----
-
-/**
- * `remote` is set by the relay or the PeerJS host when the sender connected
- * as a phone controller. It is never taken from the sender.
- */
-export type SenderStamp = { remote?: boolean };
-export const isFromPhoneController = (envelope: SenderStamp): boolean => envelope.remote === true;
-/** PeerJS host: always stamps, true or false. */
-export const stampSender = <T extends object>(envelope: T, fromPhoneController: boolean | undefined): T & SenderStamp => ({ ...envelope, remote: fromPhoneController });
-/** Relay: stamps only what a phone controller sent. */
-export const phoneControllerStamp = (fromPhoneController: boolean): SenderStamp => (fromPhoneController ? { remote: true } : {});
+export type ServerMsgReceived = { t?: unknown; key?: unknown; ht?: unknown; phoneController?: unknown; hash?: unknown };
 
 // ---- The relay's "who is connected" message ----
 
-/** `server: true`: the relay room is the host. `ids`: players in connection order; `remotes`: phone controllers. */
-export type PeersMsg = { type: "peers"; server?: true; ids: string[]; remotes: string[] };
+/** `server: true`: the relay room is the host. `ids`: players in connection order; `phoneControllers`: phone controllers. */
+export type PeersMsg = { type: "peers"; server?: true; ids: string[]; phoneControllers: string[] };
 export const peersMsg = (playerIds: string[], phoneControllerIds: string[], serverHosted = true): PeersMsg => ({
   type: "peers",
   ...(serverHosted ? { server: true as const } : {}),
   ids: playerIds,
-  remotes: phoneControllerIds,
+  phoneControllers: phoneControllerIds,
 });
-export const phoneControllerIdsInPeers = (peers: object | undefined): unknown => (peers as { remotes?: unknown } | undefined)?.remotes;
 
 // ---- Addresses ----
 
-/** The phone-as-controller page. QR codes and shared links point here, so the path stays. */
-export const PHONE_CONTROLLER_PATH = "/remote";
-/** A relay socket's address says its role only when it is a phone controller: `?role=remote`. */
+/** The phone-as-controller page (phone.html). QR codes and shared links point here. */
+export const PHONE_CONTROLLER_PATH = "/phone";
+/**
+ * Where that page was before the wire names changed. The Worker redirects it,
+ * query string and all, so a QR code already on a screen or a phone tab left
+ * open still gets to the page.
+ */
+export const FORMER_PHONE_CONTROLLER_PATH = "/remote";
+/** A relay socket's address says its role only when it is a phone controller: `?role=phone-controller`. */
 export const RELAY_ROLE_PARAM = "role";
-export const roleInRelayAddress = (url: URL): Role => (isPhoneControllerRole(url.searchParams.get(RELAY_ROLE_PARAM)) ? PHONE_CONTROLLER_ROLE : "player");
+/** The role a relay socket's address asks for: a player when it gives none; null when it gives one this version doesn't know. */
+export const roleInRelayAddress = (url: URL): Role | null => readRole(url.searchParams.get(RELAY_ROLE_PARAM));
 
 // ---- Close codes the relay uses for phone controllers ----
 
@@ -164,5 +105,9 @@ export const CLOSE_NOT_LINKED = 4003;
 
 // ---- Browser storage ----
 
-/** sessionStorage, on the phone: its key for this room, kept so a refresh doesn't need the link again. */
+/**
+ * sessionStorage, on the phone: its key for this room, kept so a refresh
+ * doesn't need the link again. Stored data outlives a deploy, so this key
+ * keeps the old word "remote".
+ */
 export const phoneControllerKeyStorageKey = (room: string) => `dice.remote.${room}`;

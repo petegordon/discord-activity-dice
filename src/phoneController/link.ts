@@ -14,8 +14,7 @@ export function publicOrigin(): string {
 }
 
 /**
- * The link to the phone-as-controller page (/remote, a path that stays: see
- * net/wire.ts). The phone controller's key goes in the fragment, which browsers never send to a
+ * The link to the phone-as-controller page (/phone: see net/wire.ts). The phone controller's key goes in the fragment, which browsers never send to a
  * server, so it stays out of request logs and link previews.
  */
 export function phoneControllerLink(room: string, transport: TransportKind, key: string, origin = publicOrigin()): string {

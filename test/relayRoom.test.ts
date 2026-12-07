@@ -8,14 +8,11 @@ import {
   joinAsPlayerMsg,
   PHONE_CONTROLLER_ROLE,
   phoneControllerHelloMsg,
-  phoneControllerIdOf,
-  phoneControllerIdsInPeers,
   phoneControllerKeyMsg,
-  playerControllerSlotFields,
   RELAY_ROLE_PARAM,
 } from "../src/net/wire";
 import { JOIN_DEADLINE_MS, MAX_WAITING, PHONE_CONTROLLER_GRACE_MS } from "../worker/src/phoneControllers";
-import { phoneControllerKeyHashOf, type Attachment } from "../worker/src/wire";
+import type { Attachment } from "../worker/src/wire";
 import { discordRoom, roomTicket, TICKET_TTL_MS } from "../worker/src/roomTicket";
 import { driver, fakeCtx, FakeResponse, FakeSocket, stubRuntime } from "./relayFakes";
 
@@ -80,9 +77,9 @@ async function link() {
 const peersOf = (ws: FakeSocket) => ws.got.filter((m) => m.type === "peers").at(-1);
 const lastState = (ws: FakeSocket) => ws.got.filter((m) => m.env?.msg.t === "state").at(-1)?.env?.msg as { players: Player[] } | undefined;
 /** The phone controllers the room last told this socket about. */
-const phoneControllersIn = (ws: FakeSocket) => phoneControllerIdsInPeers(peersOf(ws));
+const phoneControllersIn = (ws: FakeSocket) => (peersOf(ws) as { phoneControllers?: unknown } | undefined)?.phoneControllers;
 /** The phone controller a player's slot holds, if any. */
-const phoneOf = (player: Player | undefined) => player && phoneControllerIdOf(player);
+const phoneOf = (player: Player | undefined) => player?.phoneControllerId;
 const hello = { to: "host", msg: { t: "hello", player: { name: "P" } } };
 
 describe("a phone controller joining a relay room", () => {
@@ -103,7 +100,7 @@ describe("a phone controller joining a relay room", () => {
     expect(phoneControllersIn(a)).toEqual([l.id]);
     expect(phoneControllersIn(r)).toEqual([l.id]);
     expect((r.deserializeAttachment() as { owner: string }).owner).toBe("a");
-    expect(lastState(a)?.players[0]).toMatchObject({ id: "a", ...playerControllerSlotFields(l.id, true) });
+    expect(lastState(a)?.players[0]).toMatchObject({ id: "a", phoneControllerId: l.id, phoneControllerAvailable: true });
   });
 
   it("with a key nobody registered is closed at once and is sent nothing", async () => {
@@ -246,7 +243,7 @@ describe("a phone controller's registration", () => {
     expect(phoneOf(players.find((p) => p.id === "a"))).toBe(l.id);
     expect(phoneOf(players.find((p) => p.id === "b"))).toBeUndefined();
     expect(r.closed).toBeNull();
-    expect(phoneControllerKeyHashOf(b.deserializeAttachment() as Attachment)).toBeUndefined();
+    expect((b.deserializeAttachment() as Attachment).phoneControllerKeyHash).toBeUndefined();
 
     // b's own link works for b.
     const mine = await link();

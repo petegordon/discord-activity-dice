@@ -99,8 +99,8 @@ async function host() {
   expect(transport.isHost).toBe(true);
   seen.length = 0;
   const peer = net.peers[net.peers.length - 1];
-  const call = (key: string, playerId = bobId) => {
-    const conn = new net.Conn({ playerId, key, role: "player" });
+  const call = (key: string, playerId = bobId, role: string | undefined = "player") => {
+    const conn = new net.Conn({ playerId, key, role });
     peer.emit("connection", conn);
     return conn;
   };
@@ -158,6 +158,21 @@ describe("PeerJS host: messages that arrive before the key check finishes", () =
     await vi.waitFor(() => expect(conn.closed).toBe(true));
     await afterTheKeyCheck();
     expect(seen).toEqual([]);
+  });
+
+  it("are dropped when the caller gives a role this version doesn't know", async () => {
+    const { bobId, seen, call } = await host();
+    const conn = call(BOB_KEY, bobId, "remote"); // what a phone page loaded before the wire names changed still says
+    conn.openAndSend(hello(bobId, "first"));
+    await vi.waitFor(() => expect(conn.closed).toBe(true));
+    await afterTheKeyCheck();
+    expect(seen).toEqual([]);
+  });
+
+  it("are delivered for a caller that gives no role: it is a player", async () => {
+    const { bobId, seen, call } = await host();
+    call(BOB_KEY, bobId, undefined).openAndSend(hello(bobId, "first"));
+    await vi.waitFor(() => expect(names(seen)).toEqual(["first"]));
   });
 
   it("are dropped when the connection closes before the check finishes", async () => {

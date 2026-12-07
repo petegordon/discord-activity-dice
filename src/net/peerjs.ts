@@ -2,7 +2,7 @@ import Peer, { type DataConnection, type PeerError, type PeerOptions } from "pee
 import { verifyPlayerKey } from "./identityKey";
 import { CLIENT_BROADCASTS, isEnvelope, type Envelope, type Msg, type Role, type Target } from "./protocol";
 import { Emitter, type Transport, type TransportEvents } from "./transport";
-import { isPhoneControllerRole, stampSender } from "./wire";
+import { isPhoneControllerRole, readRole } from "./wire";
 
 const HEARTBEAT_MS = 3_000;
 const DEAD_AFTER_MS = 10_000;
@@ -229,12 +229,14 @@ export class PeerJsTransport implements Transport {
   private acceptConnection(conn: DataConnection) {
     const meta = conn.metadata as { playerId?: unknown; key?: unknown; role?: unknown } | undefined;
     const playerId = meta?.playerId;
-    const fromPhoneController = isPhoneControllerRole(meta?.role);
+    // A role this version doesn't know (a page from before a deploy) is refused, like a bad key.
+    const role = readRole(meta?.role);
+    const fromPhoneController = isPhoneControllerRole(role);
     let verified = false;
     // The joining side sends as soon as its connection opens, which can be before the key check
     // below has finished. Those messages wait here, in order; null once the check is done.
     let held: unknown[] | null = [];
-    const ready = typeof playerId === "string" && playerId !== this.selfId ? verifyPlayerKey(playerId, meta?.key) : Promise.resolve(false);
+    const ready = role && typeof playerId === "string" && playerId !== this.selfId ? verifyPlayerKey(playerId, meta?.key) : Promise.resolve(false);
     void ready.then((ok) => {
       verified = ok;
       const waiting = held ?? [];
@@ -257,7 +259,7 @@ export class PeerJsTransport implements Transport {
       if (!isEnvelope(data)) return;
       const id = playerId as string;
       // Never trust the sender's claimed identity or role.
-      const env: Envelope = stampSender({ ...data, from: id }, fromPhoneController);
+      const env: Envelope = { ...data, from: id, phoneController: fromPhoneController };
       if (env.to === "all") {
         if (!CLIENT_BROADCASTS.has(env.msg.t)) return;
         const now = Date.now();

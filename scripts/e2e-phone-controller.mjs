@@ -12,9 +12,7 @@
 // "Runs the table" is `room.canControl` (src/net/room.ts). In a peer-to-peer room
 // that is the host. In a relay room the relay is the host and no player ever is,
 // so it is the earliest-joined player (`room.ownerId`).
-//
-// The page's address (/remote?room=…&t=…#k=…) and the player field read below
-// (remoteOnline) are wire names that stay: see src/net/wire.ts.
+// 5. The page's old address, /remote, still gets a phone to the page (the Worker redirects it).
 import { chromium } from "playwright-core";
 import { randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
@@ -116,7 +114,7 @@ const game = (page) => page.evaluate(() => window.dice.room.game);
 
 try {
   // ---- 1. A phone controller that shows up first never becomes host ----
-  const early = await phone(`${base}/remote?room=${room}&t=${transport}&debug#k=${randomBytes(16).toString("hex")}`, "early-phone");
+  const early = await phone(`${base}/phone?room=${room}&t=${transport}&debug#k=${randomBytes(16).toString("hex")}`, "early-phone");
   await early.waitForTimeout(1500);
   const alice = await table("Alice");
   await alice.waitForFunction(() => window.dice.room.canControl && window.dice.room.ownerId === window.dice.self.id, null, { timeout: 30_000, ...poll });
@@ -134,14 +132,14 @@ try {
   await bob.click("#lobby-phone");
   await bob.waitForSelector("#phone-sheet:not([hidden]) #phone-sheet-qr svg", { timeout: 5_000 });
   const link = (await bob.textContent("#phone-sheet-link")).trim();
-  if (!link.includes("/remote?") || !link.includes("#k=")) fail(`bad link ${link}`);
+  if (!link.includes("/phone?") || !link.includes("#k=")) fail(`bad link ${link}`);
   await bob.screenshot({ path: `${outDir}/phone-controller-${transport}-sheet.png` });
 
   const phonePage = await phone(link, "phone");
   const bobId = await selfId(bob);
-  // Bob's phone controller is Available (or not), as that page's table sees it. `remoteOnline` is the wire name.
+  // Bob's phone controller is Available (or not), as that page's table sees it.
   const phoneControllerAvailable = (page, want) =>
-    page.waitForFunction(([id, w]) => window.dice.room.players.find((p) => p.id === id)?.remoteOnline === w, [bobId, want], { timeout: 30_000, ...poll });
+    page.waitForFunction(([id, w]) => window.dice.room.players.find((p) => p.id === id)?.phoneControllerAvailable === w, [bobId, want], { timeout: 30_000, ...poll });
   await phoneControllerAvailable(bob, true);
   await phoneControllerAvailable(alice, true); // everyone sees the 📱 badge
   await bob.waitForSelector("#phone-sheet", { state: "hidden", timeout: 5_000 });
@@ -238,6 +236,17 @@ try {
   await phonePage.waitForSelector("#pc-message:not([hidden])", { timeout: 10_000 });
   console.log("after New link, old phone says:", await phonePage.textContent("#pc-msg-title"));
   await phoneControllerAvailable(bob, false);
+
+  // ---- 5. The page's old address: the Worker redirects /remote, with its query string, to /phone ----
+  await bob.waitForFunction((old) => document.querySelector("#phone-sheet-link")?.textContent?.trim() !== old, link, { timeout: 5_000, ...poll });
+  const newLink = (await bob.textContent("#phone-sheet-link")).trim();
+  const oldAddress = newLink.replace("/phone?", "/remote?");
+  if (oldAddress === newLink) fail(`no /phone? in ${newLink}`);
+  const viaOldAddress = await phone(oldAddress, "phone-old-address");
+  await phoneControllerAvailable(bob, true);
+  const landed = new URL(viaOldAddress.url());
+  if (landed.pathname !== "/phone" || landed.searchParams.get("room") !== room) fail(`the old address ended up at ${landed.pathname}${landed.search}`);
+  console.log("old /remote link: redirected to", landed.pathname + landed.search, "and the phone connected for Bob");
 
   console.log("errors:", errors.length ? errors : "none");
   await browser.close();

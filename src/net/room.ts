@@ -2,7 +2,7 @@ import { HostAuthority, sanitizeAvatar, type PlanFn } from "../game/host";
 import { createGame, type GameState } from "../game/sevenElevenDoubles";
 import type { Envelope, Msg, Player, Role, RollPlan, ThrowInput } from "./protocol";
 import { Emitter, type Transport, type TransportStatus } from "./transport";
-import { bindPlayerControllerSlotMsg, isFromPhoneController, isPhoneControllerRole, phoneControllerHelloMsg, phoneControllerIdOf, unbindPlayerControllerSlotMsg } from "./wire";
+import { bindPlayerControllerSlotMsg, isPhoneControllerRole, phoneControllerHelloMsg, unbindPlayerControllerSlotMsg } from "./wire";
 
 /** How long a player who disconnects (or a whole table after a host migration) has to come back before being dropped. */
 export const RECONNECT_GRACE_MS = 8_000;
@@ -153,7 +153,7 @@ export class Room {
     const shooter = this.game.shooterId;
     if (!shooter) return false;
     const shooterPlayer = this.players.find((p) => p.id === shooter);
-    return id === shooter || id === (shooterPlayer && phoneControllerIdOf(shooterPlayer));
+    return id === shooter || id === shooterPlayer?.phoneControllerId;
   }
 
   private request(msg: Msg) {
@@ -196,7 +196,7 @@ export class Room {
       return;
     }
     if (env.to === "host") {
-      if (this.authority) this.broadcast(this.authority.handle(env.from, msg, isFromPhoneController(env)));
+      if (this.authority) this.broadcast(this.authority.handle(env.from, msg, env.phoneController === true));
       return;
     }
     // Only the host broadcasts state and rolls (transports enforce this too).
