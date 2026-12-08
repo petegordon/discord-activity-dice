@@ -2,7 +2,7 @@ import { HostAuthority, sanitizeAvatar, type PlanFn } from "../game/host";
 import { createGame, type GameState } from "../game/sevenElevenDoubles";
 import type { Envelope, Msg, Player, Role, RollPlan, ThrowInput } from "./protocol";
 import { Emitter, type Transport, type TransportStatus } from "./transport";
-import { bindPlayerControllerSlotMsg, isPhoneControllerRole, phoneControllerHelloMsg, unbindPlayerControllerSlotMsg } from "./wire";
+import { bindPlayerControllerSlotMsg, isPairMsgType, isPhoneControllerRole, phoneControllerHelloMsg, readPairMsg, unbindPlayerControllerSlotMsg, type PairMsg } from "./wire";
 
 /** How long a player who disconnects (or a whole table after a host migration) has to come back before being dropped. */
 export const RECONNECT_GRACE_MS = 8_000;
@@ -18,6 +18,11 @@ export type RoomEvents = {
   role: (isHost: boolean) => void;
   /** Achievements just saved to a player's House Tandem account (relay rooms only). */
   achievement: (playerId: string, ids: string[]) => void;
+  /**
+   * A message from our own phone controller (to a player) or from our player (to a
+   * phone controller), already checked for its direction. See PairMsg in wire.ts.
+   */
+  pair: (from: string, msg: PairMsg) => void;
 };
 
 /**
@@ -148,6 +153,15 @@ export class Room {
     this.request(unbindPlayerControllerSlotMsg());
   }
 
+  /**
+   * To our own phone controller (from a player) or our player (from a phone
+   * controller), on the relay (see PairMsg in wire.ts). A PeerJS host gets these as
+   * its own; on PeerJS they reach nobody else.
+   */
+  sendPair(msg: PairMsg) {
+    this.transport.send(msg, "host");
+  }
+
   /** The player whose turn it is, or the shooter's phone controller. */
   isShooter(id: string) {
     const shooter = this.game.shooterId;
@@ -190,6 +204,13 @@ export class Room {
 
   private onMessage(env: Envelope) {
     const { msg } = env;
+    if (isPairMsgType(msg.t)) {
+      // A player hears only from phone controllers, a phone controller only from players.
+      const toPlayer = !isPhoneControllerRole(this.role);
+      const pair = readPairMsg(msg, toPlayer);
+      if (pair && env.from !== this.self.id && (env.phoneController === true) === toPlayer) this.events.emit("pair", env.from, pair);
+      return;
+    }
     if (msg.t === "shake") {
       const intensity = Math.min(1, Math.max(0, Number(msg.intensity) || 0));
       if (this.isShooter(env.from)) this.events.emit("shake", env.from, intensity);

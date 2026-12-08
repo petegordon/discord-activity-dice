@@ -463,9 +463,19 @@ button:disabled {
 button:focus-visible,
 .zone:focus-visible,
 select:focus-visible,
-input:focus-visible {
+input:focus-visible,
+.nav-focus {
   outline: 3px solid var(--gold);
   outline-offset: 2px;
+}
+
+/* Back to the games hub: as tall as the icon buttons beside it. */
+.games-btn {
+  height: 40px;
+  padding: 0 14px;
+  font-weight: 700;
+  background: var(--panel);
+  backdrop-filter: blur(8px);
 }
 
 /* ---------- cards ---------- */

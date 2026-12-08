@@ -41,6 +41,8 @@ export type UIHandlers = {
   /** Standalone web: sign in with Discord through House Tandem / sign out. */
   signIn: () => void;
   signOut: () => void;
+  /** Opened from the games hub: back to it (the bound phone controller goes too). */
+  backToGames: () => void;
 };
 
 /** The lobby's account line on the standalone web version. */
@@ -105,6 +107,7 @@ export class UI {
     });
     $("phone-controller-btn").addEventListener("click", () => handlers.openPhoneSheet());
     $("calibrate-btn").addEventListener("click", () => handlers.calibrate());
+    $("games-btn").addEventListener("click", () => handlers.backToGames());
     $("use-phone").addEventListener("click", () => handlers.openPhoneSheet());
     $("lobby-phone").addEventListener("click", () => handlers.openPhoneSheet());
     $("phone-sheet-new").addEventListener("click", () => handlers.newPhoneLink());
@@ -307,6 +310,11 @@ export class UI {
 
   showPhoneControllerButton(show: boolean) {
     $("phone-controller-btn").hidden = !show;
+  }
+
+  /** "← Games" only when this tab was opened from the games hub. */
+  showGamesButton(show: boolean) {
+    $("games-btn").hidden = !show;
   }
 
   /** 🎯 only where this device's motion works (or can after a tap). */

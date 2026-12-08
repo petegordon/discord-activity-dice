@@ -24,6 +24,7 @@
           <button id="copy-invite" class="chip-btn" type="button" hidden>Copy invite</button>
         </div>
         <div class="top-actions">
+          <button id="games-btn" class="chip-btn games-btn" type="button" aria-label="Back to the games" title="Back to the games" hidden>← Games</button>
           <button id="calibrate-btn" class="icon-btn" type="button" aria-label="Calibrate your throw" title="Calibrate your throw" hidden>🎯</button>
           <button id="phone-controller-btn" class="icon-btn" type="button" aria-label="Phone as controller" title="Phone as controller" hidden>📱</button>
           <button id="mute" class="icon-btn" type="button" aria-label="Mute sounds">🔊</button>
@@ -86,7 +87,7 @@
         </div>
       </section>
 
-      <section id="name-prompt" class="card-layer" hidden>
+      <section id="name-prompt" class="card-layer" data-nav-modal hidden>
         <form class="card" id="name-form">
           <h1>7 · 11 · Doubles</h1>
           <label for="name-input">Your name</label>

@@ -69,6 +69,20 @@ Anywhere motion works (a phone playing directly, or a phone controller), tap **�
 
 It only changes how the dice tumble. Results are still picked at random by the host.
 
+## 📺 From the games hub, on a TV
+
+The House Tandem games hub (https://play.housetandem.com) opens this game on a TV with the hub's room in the address's fragment. The table then:
+
+- takes the room (`takeHandoff()`) and keeps it for the tab, skips the name prompt (the TV plays as its saved name, or "TV"), and keeps its own room on its own relay as always;
+- binds a phone controller exactly as **📱** does and sends the hub's **first** phone to its link. One phone per player, as everywhere in this game; the hub's other phones stay on the hub;
+- shows **← Games** in the top bar: it sends the phone controller back to the hub's phone page, then the TV back to the hub with the same room.
+
+The phone controller gets a **Menu** button: arrows, OK and Back move a focus ring around whatever menu is on the TV (lobby, rematch, the 📱 sheet), plus **← Games** when the table came from the hub. Gestures pause while the Menu is open. The TV also takes arrow keys, Enter and Escape, and a gamepad's D-pad, A and B, for the same menus; the game itself uses no keys.
+
+The screen and its phone controller talk through the relay with four messages (`go`, `tv-info`, `nav`, `games`; see `src/net/wire.ts`). The relay passes them only between a player and the phone controller that player registered, never to the game. The hub's own messages work in relay rooms only (the hub never asks for `?t=peerjs`).
+
+`src/hub/play-handoff.js` is a byte-for-byte copy of `play/site/handoff.js` in the `tandemonium-controller-lab` repo, and `src/hub/nav.js` a copy of `play/site/nav.js`. Don't edit them here; copy them again from the lab. `test/hub.test.ts` compares the hand-off file with a lab checkout next to this repo when there is one.
+
 ## Playing on phones
 
 DeviceMotion, WebCrypto and WebRTC all need **HTTPS**, so test on phones with the deployed site (or an HTTPS tunnel), not `http://<lan-ip>:5173`.
@@ -117,6 +131,12 @@ This tests phone as controller:
 - A player connects a phone from the lobby, and the phone throws with synthetic shake-and-flick motion events.
 - The player who runs the table leaves mid-game. The other player takes over, and their phone keeps working.
 - **New link** locks out the old phone.
+
+```bash
+node scripts/e2e-hub.mjs http://127.0.0.1:8787
+```
+
+This tests a table opened from the games hub on a TV, with the hub's relay and pages stood in for: no name prompt, only the hub's first phone is sent the phone link, the phone's Menu moves the TV's focus and presses buttons, arrow keys do too, and **← Games** sends the TV and the phone back to the hub.
 
 ```bash
 node scripts/e2e-deploy.mjs http://127.0.0.1:8787

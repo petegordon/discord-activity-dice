@@ -19,6 +19,7 @@
         <div id="pc-me" class="pc-me"></div>
         <div class="pc-top-right">
           <button id="pc-cal" class="pc-cal" type="button" aria-label="Calibrate your throw" hidden>🎯 Calibrate</button>
+          <button id="pc-menu" class="pc-cal" type="button" aria-label="Menu: move around the table screen" aria-expanded="false" aria-controls="pc-nav" hidden>Menu</button>
           <div id="pc-conn" class="pc-conn">Offline</div>
         </div>
       </header>
@@ -45,6 +46,26 @@
           <p>The dice roll on the table screen. Here you just shake and throw.</p>
           <button id="pc-connect" class="primary" type="button">Tap to connect</button>
           <p class="pc-small">On iPhone, allow motion access when asked.</p>
+        </div>
+      </section>
+
+      <!-- Menu: move around the table screen's menus (src/hub/). Gestures pause while it is open. -->
+      <section id="pc-nav" class="pc-layer pc-nav" hidden>
+        <div class="pc-card" role="dialog" aria-modal="true" aria-labelledby="pc-nav-title">
+          <h1 id="pc-nav-title">Table menu</h1>
+          <p class="pc-small">Move around the menus on the table screen with your phone controller.</p>
+          <div class="pc-dpad" role="group" aria-label="Arrows">
+            <button class="pc-dpad-btn up" type="button" data-nav="up" aria-label="Up">▲</button>
+            <button class="pc-dpad-btn left" type="button" data-nav="left" aria-label="Left">◀</button>
+            <button class="pc-dpad-btn ok" type="button" data-nav="ok" aria-label="OK">OK</button>
+            <button class="pc-dpad-btn right" type="button" data-nav="right" aria-label="Right">▶</button>
+            <button class="pc-dpad-btn down" type="button" data-nav="down" aria-label="Down">▼</button>
+          </div>
+          <div class="pc-nav-row">
+            <button class="secondary" type="button" data-nav="back">Back</button>
+            <button id="pc-games" class="secondary" type="button" hidden>← Games</button>
+          </div>
+          <button id="pc-nav-close" class="primary" type="button">Close</button>
         </div>
       </section>
 

@@ -46,6 +46,48 @@ export const bindPlayerControllerSlotMsg = (phoneControllerId: string): BindPlay
 export const unbindPlayerControllerSlotMsg = (): UnbindPlayerControllerSlotMsg => ({ t: "unbind-phone-controller" });
 export const phoneControllerHelloMsg = (): PhoneControllerHelloMsg => ({ t: "phone-controller-hello" });
 
+// ---- Messages between a player's screen and its own phone controller (Msg in protocol.ts) ----
+
+/**
+ * Sent `to: "host"`, but the game never sees them: the relay passes them from a
+ * player's screen to the phone controller that player registered, and from that
+ * phone controller to its player (pairRecipients in worker/src/phoneControllers.ts).
+ * Used when the table was opened from the House Tandem games hub (src/hub/).
+ */
+/** screen → its phone controller: open this page (the phone follows only House Tandem pages) */
+export type GoMsg = { t: "go"; url: string };
+/** screen → its phone controller: `hub`: this table was opened from the games hub, so offer "← Games" */
+export type TvInfoMsg = { t: "tv-info"; hub: boolean };
+/** phone controller → its screen: a menu press */
+export type NavMsg = { t: "nav"; a: NavPress };
+/** phone controller → its screen: back to the games hub */
+export type GamesMsg = { t: "games" };
+export type NavPress = "up" | "down" | "left" | "right" | "ok" | "back";
+export type PairMsg = GoMsg | TvInfoMsg | NavMsg | GamesMsg;
+
+export const PAIR_MSG_TYPES: ReadonlySet<string> = new Set(["go", "tv-info", "nav", "games"]);
+export const isPairMsgType = (t: unknown): boolean => typeof t === "string" && PAIR_MSG_TYPES.has(t);
+const NAV_PRESSES: ReadonlySet<string> = new Set(["up", "down", "left", "right", "ok", "back"]);
+const MAX_URL_LENGTH = 2048;
+
+/**
+ * A pair message, checked and copied, or null. `fromPhoneController`: who sent it,
+ * as the relay knows it. A screen may only send go / tv-info, a phone controller
+ * only nav / games.
+ */
+export function readPairMsg(msg: unknown, fromPhoneController: boolean): PairMsg | null {
+  if (!msg || typeof msg !== "object") return null;
+  const m = msg as { t?: unknown; url?: unknown; hub?: unknown; a?: unknown };
+  if (fromPhoneController) {
+    if (m.t === "nav" && typeof m.a === "string" && NAV_PRESSES.has(m.a)) return { t: "nav", a: m.a as NavPress };
+    if (m.t === "games") return { t: "games" };
+    return null;
+  }
+  if (m.t === "go" && typeof m.url === "string" && m.url.length <= MAX_URL_LENGTH && /^https?:\/\//.test(m.url)) return { t: "go", url: m.url };
+  if (m.t === "tv-info" && typeof m.hub === "boolean") return { t: "tv-info", hub: m.hub };
+  return null;
+}
+
 // ---- Messages to the relay room itself (`{ to: "server", msg }`), never relayed to anyone ----
 
 /**
