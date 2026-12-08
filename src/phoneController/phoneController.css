@@ -337,3 +337,60 @@ button:focus-visible,
     animation: none;
   }
 }
+
+/* ---------- Menu: move around the table screen (src/hub/) ---------- */
+
+.pc-nav .pc-card {
+  gap: 14px;
+}
+
+.pc-dpad {
+  display: grid;
+  grid-template-columns: repeat(3, 72px);
+  grid-template-rows: repeat(3, 72px);
+  gap: 8px;
+  justify-content: center;
+  grid-template-areas:
+    ". up ."
+    "left ok right"
+    ". down .";
+}
+
+.pc-dpad-btn {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 26px;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.pc-dpad-btn:active,
+.pc-nav-row button:active {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.pc-dpad-btn.up { grid-area: up; }
+.pc-dpad-btn.left { grid-area: left; }
+.pc-dpad-btn.ok { grid-area: ok; background: var(--gold); color: #1d1606; font-size: 20px; }
+.pc-dpad-btn.right { grid-area: right; }
+.pc-dpad-btn.down { grid-area: down; }
+
+.pc-nav-row {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+
+.pc-nav-row button {
+  flex: 1;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 14px;
+  font-weight: 700;
+  font-size: 16px;
+  background: rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+  touch-action: manipulation;
+}

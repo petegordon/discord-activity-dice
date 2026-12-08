@@ -1,7 +1,7 @@
 import type { Faces } from "../game/rules";
 import type { GameState } from "../game/sevenElevenDoubles";
 import type { Quat, Vec3 } from "../dice/faces";
-import type { BindPlayerControllerSlotMsg, PhoneControllerHelloMsg, UnbindPlayerControllerSlotMsg } from "./wire";
+import type { BindPlayerControllerSlotMsg, PairMsg, PhoneControllerHelloMsg, UnbindPlayerControllerSlotMsg } from "./wire";
 
 export type { Role, ServerMsg } from "./wire";
 
@@ -66,7 +66,9 @@ export type Msg =
   /** server host → all: these achievements were just saved to that player's House Tandem account */
   | { t: "achievement"; playerId: string; ids: string[] }
   /** signed-in player → server host (relay rooms): `s` more seconds of active play (a delta, never a total) */
-  | { t: "playtime"; s: number };
+  | { t: "playtime"; s: number }
+  /** a player's screen ↔ its own phone controller, passed along by the relay, never to the game (wire.ts) */
+  | PairMsg;
 
 export type Target = "host" | "all";
 
@@ -92,6 +94,10 @@ const MSG_TYPES = new Set<string>([
   "rematch",
   "achievement",
   "playtime",
+  "go",
+  "tv-info",
+  "nav",
+  "games",
 ]);
 
 /**

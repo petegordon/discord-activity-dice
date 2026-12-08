@@ -9,7 +9,8 @@ import type { Player } from "../net/protocol";
 import { RelayTransport } from "../net/relay";
 import { Room } from "../net/room";
 import type { TransportStatus } from "../net/transport";
-import { PHONE_CONTROLLER_ROLE, phoneControllerKeyStorageKey } from "../net/wire";
+import { PHONE_CONTROLLER_ROLE, phoneControllerKeyStorageKey, type NavPress } from "../net/wire";
+import { isAllowedPhoneUrl } from "../hub/play-handoff.js";
 import { apiBase, debug } from "../platform/env";
 import { hitLabel } from "../ui";
 import { parsePhoneControllerLink } from "./link";
@@ -72,6 +73,10 @@ function boot() {
   let rollSeq = 0;
   let wasMyTurn = false;
   let hintTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The Menu sheet is open: presses go to the table screen's menus and gestures are ignored. */
+  let menuOpen = false;
+  /** The table screen was opened from the games hub, so the Menu offers "← Games". */
+  let fromHub = false;
 
   const hint = (text: string) => {
     $("pc-hint").textContent = text;
@@ -105,6 +110,23 @@ function boot() {
   });
   const calibration = new CalibrationSheet(controller, hint);
   $("pc-cal").addEventListener("click", () => calibration.open());
+
+  // ---- Menu: move around the table screen's menus (src/hub/) ----
+  function setMenu(open: boolean) {
+    menuOpen = open;
+    $("pc-nav").hidden = !open;
+    $("pc-menu").setAttribute("aria-expanded", String(open));
+    render();
+  }
+  $("pc-menu").addEventListener("click", () => setMenu(!menuOpen));
+  $("pc-nav-close").addEventListener("click", () => setMenu(false));
+  $("pc-nav").querySelectorAll<HTMLButtonElement>("[data-nav]").forEach((b) =>
+    b.addEventListener("click", () => {
+      room?.sendPair({ t: "nav", a: b.dataset.nav as NavPress });
+      if ("vibrate" in navigator) navigator.vibrate(10);
+    }),
+  );
+  $("pc-games").addEventListener("click", () => room?.sendPair({ t: "games" }));
 
   function renderMe(p: Player | undefined) {
     const box = $("pc-me");
@@ -160,8 +182,10 @@ function boot() {
     }
 
     $("pc-cal").hidden = !(controller?.motion === "active" || controller?.motion === "needs-permission");
+    $("pc-menu").hidden = !mine;
+    $("pc-games").hidden = !fromHub;
     const turn = myTurn();
-    controller?.setEnabled(turn);
+    controller?.setEnabled(turn && !menuOpen);
     if (turn && !wasMyTurn && "vibrate" in navigator) navigator.vibrate([40, 60, 40]);
     wasMyTurn = turn;
 
@@ -288,6 +312,16 @@ function boot() {
           render();
         }, AFTER_LANDING_MS);
       }, landsInMs ?? DEFAULT_LANDING_MS);
+    });
+    // From our player's screen only (the relay passes nothing else; checked again here).
+    r.on("pair", (from, msg) => {
+      if (from !== me()?.id) return;
+      if (msg.t === "tv-info") {
+        fromHub = msg.hub;
+        render();
+      } else if (msg.t === "go" && isAllowedPhoneUrl(msg.url, location.origin)) {
+        location.assign(msg.url);
+      }
     });
     if (debug) Object.assign(window, { dice: { room: r, self: { id: selfId }, controller } });
     addEventListener("pagehide", () => r.leave());

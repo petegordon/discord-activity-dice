@@ -21,6 +21,9 @@ import { beginSignIn, signOut, webSession, type HtSession } from "./platform/hou
 import { createPlaytime } from "./platform/playtime";
 import { keyHash, newIdentity } from "./net/identityKey";
 import { phoneControllerLink } from "./phoneController/link";
+import { TvNav } from "./hub/focus";
+import { startHubSession } from "./hub/hubSession";
+import { backToGamesUrl, hubPhoneUrl, sendPhonesTo } from "./hub/play-handoff.js";
 import { DiceScene } from "./render/scene";
 import { UI } from "./ui";
 
@@ -37,10 +40,16 @@ const REBIND_MS = 3_000;
  * counts (every roll is activity); a tab left open in a quiet lobby doesn't.
  */
 const PLAYTIME_IDLE_MS = 3 * 60_000;
+/** "← Games": give the phone controller this long to get its message before the TV leaves. */
+const GAMES_PHONE_LEAD_MS = 300;
+/** The name a TV from the games hub plays under when this browser has none saved. */
+const TV_NAME = "TV";
 
 async function boot() {
   const audio = new DiceAudio();
   const transportKind = transportChoice();
+  // Opened from the games hub on a TV (src/hub/). Read before standaloneRoom() rewrites the URL.
+  const hub = inDiscord ? null : startHubSession();
   let roomId = "";
   let room: Room | null = null;
   let controller: ThrowController | null = null;
@@ -85,10 +94,19 @@ async function boot() {
         signOut();
         location.reload();
       },
+      backToGames: () => backToGames(),
     },
     audio.muted,
   );
   document.addEventListener("pointerdown", () => audio.unlock(), { capture: true });
+
+  // Menus by arrows, a gamepad or a phone controller's Menu sheet (src/hub/focus.ts). Back closes the open sheet.
+  const nav = new TvNav({
+    back: () => {
+      if (calibration?.isOpen) calibration.close();
+      else if (ui.phoneSheetOpen) ui.hidePhoneSheet();
+    },
+  });
 
   const scene = new DiceScene(document.getElementById("stage")!);
 
@@ -109,6 +127,7 @@ async function boot() {
     ht = transportKind === "relay" ? await webSession() : null;
     let name: string;
     if (ht) name = ht.user.name;
+    else if (hub) name = storedName() ?? TV_NAME; // a TV with only phones has nobody to type a name
     else {
       name = storedName() ?? (await ui.askName(""));
       storeName(name);
@@ -199,17 +218,48 @@ async function boot() {
     });
   }
 
-  /** Show the 📱 sheet, binding a new phone controller first if we have none (or `fresh` asks for a new link). */
-  async function openPhoneSheet(fresh: boolean) {
-    if (!room) return;
+  /** Bind a new phone controller if we have none (or `fresh` asks for a new link). */
+  async function ensurePhoneController(fresh: boolean) {
+    if (!room) return null;
     if (fresh || !phoneController) {
       const { id, key } = await newIdentity();
       const hash = await keyHash(key);
       phoneController = { id, key, hash, sentAt: Date.now() };
       room.bindPlayerControllerSlot(id, hash);
     }
+    return phoneController;
+  }
+
+  /** Show the 📱 sheet, binding a new phone controller first if we have none (or `fresh` asks for a new link). */
+  async function openPhoneSheet(fresh: boolean) {
+    if (!(await ensurePhoneController(fresh))) return;
     ui.openPhoneSheet();
     paintPhoneSheet();
+  }
+
+  // ---- the games hub (src/hub/): phone in, menus by phone, and back ----
+  ui.showGamesButton(!!hub);
+
+  /**
+   * Fresh from the hub: bind a phone controller as 📱 does, and send the hub's first
+   * phone to its link. One phone per player, as everywhere in this game; the hub's
+   * other phones stay on the hub's phone page.
+   */
+  async function takeHubPhone() {
+    if (!hub?.fresh) return;
+    hub.fresh = false;
+    const pc = await ensurePhoneController(false);
+    if (!pc) return;
+    const link = phoneControllerLink(roomId, transportKind, pc.key);
+    const sent = await sendPhonesTo(hub.room, (order) => (order === 0 ? link : null));
+    ui.hint(sent.length ? "📱 Your phone is becoming the dice cup…" : "Tap 📱 to connect a phone controller.", 4000);
+  }
+
+  /** "← Games": send our phone controller back to the hub's phone page, then the TV to the hub. */
+  function backToGames() {
+    if (!hub) return;
+    if (phoneControllerAvailable()) room?.sendPair({ t: "go", url: hubPhoneUrl(hub.room, hub.hub) });
+    setTimeout(() => location.assign(backToGamesUrl(hub.room, hub.hub)), GAMES_PHONE_LEAD_MS);
   }
 
   /** The host may have lost our PlayerControllerSlot (e.g. we were dropped and rejoined); quietly bind it again. */
@@ -283,6 +333,8 @@ async function boot() {
     if (available !== phoneControllerWasAvailable) {
       ui.hint(available ? "📱 Phone controller connected. Shake it on your turn!" : "📱 Phone controller disconnected");
       if (available && ui.phoneSheetOpen) setTimeout(() => ui.hidePhoneSheet(), 1200);
+      // Tell the phone controller whether to offer "← Games" on its Menu.
+      if (available) r.sendPair({ t: "tv-info", hub: !!hub });
     }
     phoneControllerWasAvailable = available;
     paintPhoneSheet();
@@ -327,7 +379,16 @@ async function boot() {
   });
 
   r.on("role", () => refresh());
+  // Our own phone controller's Menu sheet: menu presses and "← Games".
+  r.on("pair", (from, msg) => {
+    if (!phoneController || from !== phoneController.id) return;
+    if (msg.t === "nav") nav.act(msg.a);
+    else if (msg.t === "games") backToGames();
+  });
   r.on("status", (s) => ui.showPhoneControllerButton(s.kind === "connected"));
+  r.on("status", (s) => {
+    if (s.kind === "connected") void takeHubPhone();
+  });
   r.on("status", (s) => ui.status(s, transportKind === "peerjs" && s.kind === "failed" ? inviteLink(roomId, "relay") : undefined));
 
   if (debug) Object.assign(window, { dice: { room: r, scene, self } });

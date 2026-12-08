@@ -6,16 +6,18 @@ import { CLIENT_BROADCASTS, isEnvelope, SERVER_ID, type Msg } from "../../src/ne
 import {
   CLOSE_NO_JOIN,
   CLOSE_NOT_LINKED,
+  isPairMsgType,
   isPhoneControllerRole,
   peersMsg,
   PHONE_CONTROLLER_ROLE,
+  readPairMsg,
   roleInRelayAddress,
   type ServerMsgReceived,
 } from "../../src/net/wire";
 import { userInInstance } from "./discordInstance";
 import { CLOSE_TOO_MANY, clientAddress, newBucket, take, withinLimit, type Bucket, type RateLimiter, playerKey } from "./limits";
 import { loginIdOf, splitPeers } from "./peers";
-import { MAX_WAITING, phoneControllerIdFromKeyHash, phoneControllerOwner, registration, reviewPhoneControllers } from "./phoneControllers";
+import { MAX_WAITING, pairRecipients, phoneControllerIdFromKeyHash, phoneControllerOwner, registration, reviewPhoneControllers } from "./phoneControllers";
 import { DISCORD_ROOM_RE, discordRoom, readRoomTicket, roomTicket } from "./roomTicket";
 import { RANGED_RE, withRanges } from "./ranges";
 import { TableServer, type HouseTandem, type Saved } from "./table";
@@ -346,6 +348,16 @@ export class RelayRoom extends DurableObject<Env> {
     const env = { ...(parsed as object), from: sender.id };
     if (!isEnvelope(env)) return;
     const { to, msg } = env;
+
+    // Between a player's screen and its own phone controller only; the game never sees these.
+    if (isPairMsgType(msg.t)) {
+      const fromPhoneController = isPhoneControllerRole(sender.role);
+      const pair = to === "host" ? readPairMsg(msg, fromPhoneController) : null;
+      if (!pair) return;
+      const out = JSON.stringify({ type: "env", env: { from: sender.id, to: "all", msg: pair, ...(fromPhoneController ? { phoneController: true } : {}) } });
+      for (const s of pairRecipients(this.sockets(ws), sender)) s.ws.send(out);
+      return;
+    }
 
     if (msg.t === "shake") {
       if (now - (sender.lastShake ?? 0) < SHAKE_MIN_INTERVAL_MS) return;

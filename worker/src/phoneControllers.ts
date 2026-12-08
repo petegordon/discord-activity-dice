@@ -104,3 +104,16 @@ export function reviewPhoneControllers<T extends Sock>(sockets: T[], now: number
   }
   return { close, update };
 }
+
+/**
+ * Who gets a message between a player's screen and its own phone controller
+ * (PairMsg in src/net/wire.ts): from a player, the phone controllers playing
+ * for them; from a phone controller, the player it plays for. Nobody else.
+ */
+export function pairRecipients<T extends Sock>(sockets: T[], sender: Attachment): T[] {
+  if (isPhoneControllerRole(sender.role)) {
+    if (sender.pending || !sender.owner) return [];
+    return sockets.filter((s) => isPlayer(s) && s.att.id === sender.owner);
+  }
+  return sockets.filter((s) => isPhoneController(s) && s.att.owner === sender.id);
+}
